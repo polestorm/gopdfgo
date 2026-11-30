@@ -178,4 +178,4 @@ pliku wynikowego gopdfgo i czeka na decyzję.
 
 - Rozdzielenie pola i widżetu dla pól podpisu z HTML w plikach z tagami, żeby drugi podpis przy P=2 i 3 nie
   dawał ostrzeżenia EU DSS (sekcja wyżej).
-- Zgoda na EU DSS dla rundy B (PAdES-BASELINE-LTA): udzielona 2026-11-30 razem z rundą A.
+- Start rundy B (B-LTA z odnowieniem) i wysłanie jej plików testowych do EU DSS.
