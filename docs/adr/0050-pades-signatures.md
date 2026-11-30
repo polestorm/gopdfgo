@@ -1,7 +1,7 @@
 # ADR 0050: Podpis cyfrowy PAdES (pakiet `sign`)
 
 Status: przyjęta 2026-11-24 (decyzja użytkownika: zacząć od PAdES); wdrażana rundami — runda 1 (B-B) i runda 2 (B-T, B-LT) zrobione;
-polecenie `gopdfgo-sign` (klucz z pliku) i podpis w polu wskazanym w HTML: ADR 0051. Pkt 3 zmieniony 2026-11-24.
+polecenie `gopdfgo-sign` (klucz z pliku) i podpis w polu wskazanym w HTML: ADR 0051. Pkt 3 zmieniony 2026-11-24. B-LTA i `/DocMDP`: ADR 0056 (proponowana).
 
 ## Kontekst
 

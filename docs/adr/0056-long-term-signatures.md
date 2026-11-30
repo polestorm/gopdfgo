@@ -1,0 +1,116 @@
+# ADR 0056: Podpis długoterminowy: PAdES B-LTA z odnowieniem archiwalnym i podpis certyfikujący `/DocMDP`
+
+Status: proponowana 2026-11-30 (prośba użytkownika o rozważenie etapu); kontynuacja ADR 0050 i 0051, punkty
+„Dalej” z ADR 0050: B-LTA, `/DocMDP`, poszanowanie istniejącego `/DocMDP`, przedłużanie istniejących podpisów.
+
+## Kontekst
+
+Pakiet `sign` (ok. 3,0 tys. linii bez testów, 2026-11-30, `wc -l`) robi PAdES B-B, B-T i B-LT: podpis CMS
+w aktualizacji przyrostowej, znacznik czasu podpisu (RFC 3161) i słownik DSS z OCSP i CRL w drugiej aktualizacji.
+Walidator EU DSS 6.5.1 rozpoznał wszystkie trzy poziomy (ADR 0050, 2026-11-23). Brakuje dwóch rzeczy:
+
+1. **B-LTA** (ETSI EN 319 142-1 § 6.3, poziom B-LTA): po B-LT dokument dostaje znacznik czasu dokumentu, czyli
+   słownik `/Type /DocTimeStamp` z `/SubFilter /ETSI.RFC3161` (ISO 32000-2 § 12.8.5). Ten znacznik obejmuje
+   cały plik razem z DSS. Gdy zbliża się wygaśnięcie certyfikatu TSA albo słabnie algorytm, dopisuje się DSS
+   z danymi o ważności ostatniego znacznika i kolejny znacznik dokumentu. To odnowienie archiwalne.
+2. **Podpis certyfikujący** (ISO 32000-1 § 12.8.2.2, ISO 32000-2 § 12.8.2.2): pierwszy podpis dokumentu
+   z `/Reference` (`/TransformMethod /DocMDP`, `/P` 1–3) i wpisem w `/Perms` katalogu. Ustala, jakie zmiany
+   wolno potem wprowadzić: 1 – żadnych; 2 – wypełnianie formularzy i podpisy; 3 – to samo i adnotacje.
+   Zastosowanie: kopie kontrolowane, których treści nikt nie zmieni bez unieważnienia podpisu. Dziś
+   `SignPDF` nie zna `/DocMDP` w ogóle. Podpisanie pliku certyfikowanego z P=1 da plik z podpisem
+   certyfikującym unieważnionym w oczach czytników, a `sign` nie zgłosi żadnego błędu.
+
+Weryfikacji cudzych podpisów nie dodajemy (decyzja użytkownika z 2026-11-30). Gdy powstanie, będzie osobnym
+modułem. Wtedy kod CMS, klient TSA i zbieranie danych o odwołaniu przejdą do wspólnego pakietu rodziny,
+z którego skorzysta też goxadesgo przy XAdES-T: XAdES-T potrzebuje klienta RFC 3161 i OCSP/CRL, nie
+potrzebuje natomiast zapisu CMS SignedData.
+
+## Decyzja (proponowana)
+
+### Runda A: `/DocMDP`
+
+1. `Options.Certify` (0 = zwykły podpis; `sign.NoChanges`, `sign.FormFilling`, `sign.Annotations` = P 1, 2, 3).
+   Słownik podpisu dostaje `/Reference [<< /Type /SigRef /TransformMethod /DocMDP /TransformParams
+   << /Type /TransformParams /P n /V /1.2 >> >>]`, bez `/DigestMethod`, `/DigestValue` i `/DigestLocation`
+   (ETSI EN 319 142-1 tych pól zabrania, w PDF 2.0 są przestarzałe). Katalog dostaje `/Perms << /DocMDP ref >>`.
+2. Podpis certyfikujący musi być pierwszym podpisem w pliku: plik z już istniejącym podpisem daje
+   `ErrCertifyNotFirst`.
+3. Poszanowanie istniejącego `/DocMDP` przy każdym podpisie. Przy P=1 nowy podpis daje `ErrCertified`. Przy
+   P=2 i 3 wolno podpisać istniejące puste pole (`FieldName`). Nowe pole niewidoczne to nowa adnotacja
+   widżetu, więc daje `ErrCertified` z podpowiedzią, żeby użyć pola z HTML (ADR 0051). `/FieldMDP` (`/Lock`)
+   na razie tylko odczytujemy: podpis pola zablokowanego zmianą jest błędem.
+4. Dopuszczalność DSS i znacznika dokumentu po certyfikacji z P=1. Według ISO 32000-2 § 12.8.2.2 i ETSI EN
+   319 142-1 aktualizacje z DSS i z `/DocTimeStamp` nie liczą się do zmian ograniczanych przez `/DocMDP`. Tak
+   rozumiemy te normy i sprawdzimy to na ich tekście w rundzie A. Jeśli tak jest, B-LT i B-LTA działają przy
+   każdym P. Jeśli nie, połączenie P=1 z poziomem powyżej B-T daje błąd, a kopie kontrolowane z archiwizacją
+   dostają P=2.
+
+### Runda B: znacznik czasu dokumentu i poziom B-LTA
+
+5. `LevelBLTA`: `SignPDF` robi B-LT, potem trzecią aktualizację z nowym niewidocznym polem `SignatureN`
+   i słownikiem `/Type /DocTimeStamp /Filter /Adobe.PPKLite /SubFilter /ETSI.RFC3161`. `/Contents` to token
+   RFC 3161, a imprint to SHA-256 bajtów `/ByteRange`. Słownik nie ma `/M`, `/Name` ani certyfikatu
+   podpisującego. Miejsce na token wyznacza ten sam `TimestampReserve`. `requestTimestamp` dostaje imprint
+   zamiast wartości podpisu, więc klient TSA zostaje jeden.
+6. Osobne wywołanie `sign.AddDocumentTimestamp(ctx, pdf, sign.ArchiveOptions)` z polami `TSA`, `Revocation`,
+   `ValidationData` i `Time`. Najpierw dopisuje DSS z danymi o ważności wszystkiego, co w pliku jest i jeszcze
+   ich nie ma: certyfikatów podpisów, tokenów znaczników podpisów i wcześniejszych znaczników dokumentu.
+   Potem dopisuje nowy znacznik dokumentu. Jedno wywołanie służy do trzech rzeczy:
+   - przejścia z B-LT na B-LTA;
+   - odnowienia archiwalnego;
+   - po dodaniu DSS bez znacznika (`sign.AddValidationData`) także do przedłużenia cudzego albo starszego
+     podpisu B-T do B-LT.
+
+   Odczyt certyfikatów i tokenów z istniejących `/Contents` to tylko parsowanie struktury CMS, żeby wiedzieć,
+   o co pytać OCSP i CRL. Nie sprawdzamy przy tym podpisu ani łańcucha zaufania, więc to nie jest weryfikacja.
+   Odpowiedzi OCSP i listy CRL są dalej dopasowywane do certyfikatu i wystawcy, jak w B-LT.
+7. `sign.ArchiveDeadline(pdf) (time.Time, error)` podaje najwcześniejszy `NotAfter` w łańcuchu TSA
+   ostatniego znacznika dokumentu albo znacznika podpisu, gdy znacznika dokumentu jeszcze nie ma. Moment
+   odnowienia wybiera wywołujący, np. 90 dni przed tą datą. Biblioteka nie ma zegara ani harmonogramu.
+   Algorytm skrótu ustalamy na stałe (SHA-256). Jego słabnięcie jest drugim powodem odnowienia, który
+   zostaje decyzją wywołującego.
+8. `gopdfgo-sign`: `-level B-LTA` oraz tryb `-timestamp-only`, który wywołuje `AddDocumentTimestamp` na już
+   podpisanym pliku, i `-deadline`, który wypisuje datę z pkt 7.
+
+### Sprawdzanie (obie rundy)
+
+9. Testy w Go z testowym urzędem z `sign/pki_test.go` i testowym TSA. Sprawdzamy:
+   - imprint tokenu wobec `/ByteRange`;
+   - DSS przed każdym znacznikiem;
+   - nienaruszone bajty wcześniejszych aktualizacji;
+   - `/Perms` i `/Reference`;
+   - wszystkie błędy z pkt 2–4.
+10. Narzędzia zewnętrzne:
+    - `pdfsig` i `openssl ts -verify` na tokenie znacznika dokumentu;
+    - veraPDF dla PDF/A-2b i PDF/A-3b po B-LTA i po odnowieniu, test `TestVeraPDFAfterLongTerm` rozszerzony;
+    - walidator EU DSS, w tej samej usłudze co 2026-11-23 i tylko na plikach testowych z testową treścią.
+
+    Oczekiwane wyniki w EU DSS:
+    - po rundzie B: format `PAdES-BASELINE-LTA`, a po odnowieniu dwa znaczniki archiwalne;
+    - po rundzie A: rozpoznany podpis certyfikujący z poziomem P i brak zgłoszonych niedozwolonych zmian po
+      DSS i znaczniku.
+
+    Wynik INDETERMINATE z przyczyną NO_CERTIFICATE_CHAIN_FOUND jest oczekiwany, bo testowy urząd jest spoza
+    list zaufania UE. Raporty trafiają do `bench/dss/`, poza git.
+
+### Granice pod przyszły wspólny pakiet
+
+11. Pliki `cms.go`, `tsa.go` i `revocation.go` nie dostają typów PDF. `collectValidation` przyjmie listę
+    certyfikatów i tokenów zamiast `Options`. Wtedy późniejsze wydzielenie do wspólnego modułu rodziny
+    (pkt „Kontekst”) to przeniesienie plików bez przepisywania. Samego wydzielania teraz nie robimy.
+
+## Konsekwencje
+
+- Szacunek (szacunek, nie pomiar): runda A ok. 250 linii i 300 linii testów, runda B ok. 700 linii
+  i 500 linii testów. Pakiet `sign` urośnie do ok. 4 tys. linii bez testów. Rdzeń i binarka bez `sign` się
+  nie zmieniają.
+- Odczyt istniejących podpisów (pkt 6) to pierwszy kod `sign`, który parsuje CMS z pliku. Fuzzer
+  (`FuzzReadSignatures`, ziarna z plików testowych) idzie do kolejki na Synology, według reguły globalnej.
+- Aplikacja, która archiwizuje podpisane pliki, musi sama pilnować terminów z `ArchiveDeadline`. Bez tego B-LTA
+  traci sens po wygaśnięciu certyfikatu TSA.
+
+## Do decyzji użytkownika
+
+- Kolejność rund: proponujemy A przed B, bo A jest mniejsza i usuwa dzisiejszy cichy błąd (pkt 3).
+- Zgoda na wysłanie plików testowych do EU DSS, jak 2026-11-23. Prośba z 2026-11-30 mówi „sprawdzone w EU
+  DSS”, co odczytujemy jako tę zgodę dla plików testowych.
