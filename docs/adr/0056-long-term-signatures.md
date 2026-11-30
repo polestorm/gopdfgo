@@ -170,12 +170,22 @@ dochodzi do tego obiektu trzema ścieżkami. Dwie, przez `/Annots` strony i prze
 uznaje za wypełnienie pola. Trzecią, przez `/StructTreeRoot`, uznaje za zmianę nieokreśloną
 („undefined object modifications”), a stąd za zmianę zabronioną przez `/DocMDP`. Ten sam podpis w pliku bez
 tagów nie dostaje ostrzeżenia. Według ISO 32000-1 § 12.8.2.2 (P=2) zmiana jest dozwolona, więc to ocena
-heurystyki walidatora, a nie błąd w pliku. Usunąć ją można w rdzeniu: pole jako osobny obiekt rodzica,
-a widżet jako jego dziecko w `/Kids`. Wtedy `OBJR` wskazuje widżet, a podpis zmienia tylko rodzica. To zmiana
-pliku wynikowego gopdfgo i czeka na decyzję.
+heurystyki walidatora, a nie błąd w pliku.
+
+Usunięte 2026-11-30 decyzją użytkownika, po próbie. Rdzeń zapisuje pole podpisu z HTML jako osobny obiekt
+z widżetem w `/Kids`, a widżet dostaje `/Parent` (ADR 0051 pkt 11, `docs/provenance.md`). `OBJR` wskazuje
+niezmieniony widżet, a podpis zmienia tylko pole.
+
+Ponowna walidacja w EU DSS objęła pliki PDF/A-2a + PDF/UA-1 z certyfikacją P=2 i P=3 oraz drugim podpisem.
+Ostrzeżeń `BBB_FC_ISVADMDPD` i `BBB_FC_DSCNUOM` już nie ma, a lista zmian „undefined” jest pusta. Zbiór
+ostrzeżeń i ograniczeń NOT OK jest taki sam jak dla tego samego podpisu w pliku bez tagów, a wszystkie
+wynikają z łańcucha testowego (`BBB_XCV_CCCBB`, `QUAL_CERT_TRUSTED_LIST_REACHED` i pochodne).
+
+Pozostałe sprawdzenia:
+- veraPDF: zgodne PDF/A-2b, PDF/A-2a i PDF/UA-1 po podpisaniu obu pól z HTML oraz PDF/A-2b, PDF/A-3b,
+  Factur-X, PDF/A-2a i PDF/UA-1 po B-T i B-LT;
+- 40 dokumentów korpusu bez pól podpisu ma bajty identyczne z binarką sprzed zmiany.
 
 ## Do decyzji użytkownika
 
-- Rozdzielenie pola i widżetu dla pól podpisu z HTML w plikach z tagami, żeby drugi podpis przy P=2 i 3 nie
-  dawał ostrzeżenia EU DSS (sekcja wyżej).
 - Start rundy B (B-LTA z odnowieniem) i wysłanie jej plików testowych do EU DSS.

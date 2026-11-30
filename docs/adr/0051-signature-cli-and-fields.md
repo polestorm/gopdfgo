@@ -88,8 +88,13 @@ ma się obejść bez jego kodu. Użytkownik zdecydował: CLI czyta klucz z pliku
     pole ma jeden widżet). Pudełka pseudoelementów, tekstu i wierszy pomijane; przekształcenia `transform`
     jak przy odnośnikach (prostokąt otaczający). Element powtarzany na stronach (np. biegnący) — pole na
     pierwszej stronie.
-11. **Zapis** (ISO 32000-1 § 12.7.3.1, § 12.7.4.5): pole i widżet w jednym słowniku: `/Type /Annot
-    /Subtype /Widget /FT /Sig /T … /TU …`, `/Rect`, `/F 4` (Print; ISO 19005-2 § 6.3.2), bez `/V`;
+11. **Zapis** (ISO 32000-1 § 12.7.3.1, § 12.7.4.5). Do 2026-11-30 pole i widżet były w jednym słowniku. Od
+    2026-11-30 (ADR 0056, walidacja EU DSS) to dwa obiekty:
+    - pole `/FT /Sig /T … /TU … /Kids [widżet]`, wpisane do `/AcroForm /Fields`;
+    - widżet `/Type /Annot /Subtype /Widget /Parent pole`, `/Rect`, `/F 4` (Print; ISO 19005-2 § 6.3.2).
+
+    Podpis dopisuje `/V` do pola, a widżet, na który wskazuje drzewo struktury, zostaje bez zmian. Pole jest
+    bez `/V`;
     `/AP << /N forma >>` — pusta forma o `/BBox` wielkości prostokąta. PDF/A-2 § 6.3.3 wymaga `/AP` dla
     widżetu o niezerowym prostokącie; treść elementu jest już narysowana na stronie, więc forma nic nie
     dorysowuje (forma z treścią pudełka narysowałaby ją drugi raz). `/AcroForm` z `/Fields` w kolejności

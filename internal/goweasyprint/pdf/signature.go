@@ -9,8 +9,9 @@ import (
 
 var _ backend.SignatureFieldPage = (*outputPage)(nil)
 
-// AddSignatureField (backend.SignatureFieldPage) dodaje pole podpisu bez wartości: pole i widżet
-// w jednym słowniku (ISO 32000-1 § 12.7.3.1), /FT /Sig, /T i /TU, flaga Print (ISO 19005-2 § 6.3.2)
+// AddSignatureField (backend.SignatureFieldPage) dodaje pole podpisu bez wartości: pole jako osobny
+// obiekt z widżetem w /Kids (ISO 32000-1 § 12.7.3.1; ADR 0051, zmiana z 2026-11-30 według ADR 0056:
+// podpis zmienia tylko pole, a widżet wskazywany przez strukturę zostaje bez zmian), /FT /Sig, /T i /TU, flaga Print (ISO 19005-2 § 6.3.2)
 // i wygląd /AP /N jako pusta forma (§ 6.3.3: widżet o niezerowym prostokącie ma mieć wygląd; treść
 // elementu jest już narysowana na stronie, więc forma nic nie dorysowuje). /SigFlags zostaje
 // nieustawione: pole bez podpisu nie ustawia SignaturesExist (tabela 219); ustawia je podpis.
@@ -35,5 +36,6 @@ func (cp *outputPage) AddSignatureField(xMin, yMin, xMax, yMax fl, name, descrip
 		T:                    name,
 		TU:                   description,
 		Widgets:              []model.FormFieldWidget{{AnnotationDict: widget}},
+		SeparateWidget:       true,
 	})
 }

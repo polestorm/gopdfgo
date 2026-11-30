@@ -27,7 +27,10 @@ const signatureFieldPage = `<!doctype html><html lang="pl"><head><meta charset="
 </body></html>`
 
 var (
-	widgetRe   = regexp.MustCompile(`^<</Type/Annot /Rect \[([^\]]*)\]/AP <</N (\d+) 0 R>>/F (\d+) ?(/StructParent \d+ )?/Subtype/Widget /FT/Sig/T \(([^)]*)\)/TU \(([^)]*)\)>>$`)
+	// widżet i pole to osobne obiekty (ADR 0056): widżet z /Parent, pole z /Kids
+	widgetRe   = regexp.MustCompile(`^<</Type/Annot /Rect \[([^\]]*)\]/AP <</N (\d+) 0 R>>/F (\d+) ?(/StructParent \d+ )?/Subtype/Widget /Parent (\d+) 0 R>>$`)
+	sigFieldRe = regexp.MustCompile(`^<</FT/Sig/T \(([^)]*)\)/TU \(([^)]*)\) /Kids \[(\d+) 0 R\]>>$`)
+	fieldsRe   = regexp.MustCompile(`/Fields \[([^\]]*)\]`)
 	pageKidsRe = regexp.MustCompile(`<</Type/Pages/Count \d+/Kids \[([^\]]*)\]`)
 )
 
@@ -62,7 +65,16 @@ func signatureWidgets(t *testing.T, pdf []byte) []signatureWidget {
 			}
 			continue
 		}
-		field := signatureWidget{object: n, name: w[5], label: w[6], page: -1, tagged: w[4] != ""}
+		parent, _ := strconv.Atoi(w[5])
+		p := sigFieldRe.FindStringSubmatch(objects[parent])
+		if p == nil || p[3] != strconv.Itoa(n) {
+			t.Errorf("obiekt %d: pole widżetu %d ma zapis %s", parent, n, objects[parent])
+			continue
+		}
+		if fm := fieldsRe.FindSubmatch(pdf); fm == nil || !regexp.MustCompile(`\b`+w[5]+` 0 R`).Match(fm[1]) {
+			t.Errorf("pole %d poza /AcroForm /Fields", parent)
+		}
+		field := signatureWidget{object: n, name: p[1], label: p[2], page: -1, tagged: w[4] != ""}
 		for i, v := range strings.Fields(w[1]) {
 			field.rect[i], _ = strconv.ParseFloat(v, 64)
 		}

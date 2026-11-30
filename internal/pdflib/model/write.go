@@ -209,6 +209,7 @@ type pdfWriter struct {
 	// setup early
 	catalog           Reference
 	mergedAccroFields map[*AnnotationDict]*FormFieldDict
+	widgetParents     map[*AnnotationDict]*FormFieldDict // gopdfgo: /Parent widżetów niezłączonych z polem
 
 	encrypt *Encrypt
 }
@@ -222,6 +223,7 @@ func newWriter(dest io.Writer, encrypt *Encrypt) pdfWriter {
 		fields:            make(map[*FormFieldDict]Reference),
 		structure:         make(map[*StructureElement]Reference), // gopdfgo: zob. StructureTree.pdfString
 		mergedAccroFields: make(map[*AnnotationDict]*FormFieldDict),
+		widgetParents:     make(map[*AnnotationDict]*FormFieldDict),
 		encrypt:           encrypt,
 	}
 }

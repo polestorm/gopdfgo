@@ -101,6 +101,11 @@ type FormFieldDict struct {
 	// for a convenient way of doing so.
 	Widgets []FormFieldWidget
 
+	// gopdfgo: SeparateWidget zapisuje pole z jednym widżetem jako osobny obiekt z widżetem w /Kids zamiast
+	// słownika łączonego (ISO 32000-1 § 12.7.3.1 dopuszcza oba zapisy). Używane dla pól podpisu z HTML
+	// (ADR 0051): podpis zmienia wtedy tylko pole, a nie widżet wskazywany przez strukturę (OBJR).
+	SeparateWidget bool
+
 	// Partial field name (optional, text string)
 	T string
 
@@ -153,7 +158,7 @@ func (f *FormFieldDict) AppearanceKeys() (keys []Name) {
 }
 
 func (f *FormFieldDict) shouldBeMerged() (*AnnotationDict, bool) {
-	if len(f.Kids) == 0 && len(f.Widgets) == 1 {
+	if len(f.Kids) == 0 && len(f.Widgets) == 1 && !f.SeparateWidget {
 		return f.Widgets[0].AnnotationDict, true
 	}
 	return nil, false
@@ -211,8 +216,8 @@ func (f *FormFieldDict) pdfString(pdf pdfWriter) (content string, writeObject bo
 
 	// before recursing, first register it's own ref
 	// so that it is accessible by the kids
-	ownRef := pdf.CreateObject()
-	pdf.fields[f] = ownRef // register to the cache
+	// gopdfgo: numer mógł zostać przydzielony wcześniej przez widżet, który zapisał /Parent (fieldRef)
+	ownRef := pdf.fieldRef(f)
 
 	fields := f.mergedFields(pdf, ownRef)
 
@@ -897,6 +902,39 @@ func (a AcroForm) Flatten() map[string]FormFieldInherited {
 	out := make(map[string]FormFieldInherited)
 	for index, kid := range a.Fields {
 		kid.resolve("", index, FormFieldInheritable{DA: a.DA, Q: a.Q}, out)
+	}
+	return out
+}
+
+// gopdfgo: fieldRef zwraca numer obiektu pola, przydzielając go przy pierwszym użyciu.
+func (pdf pdfWriter) fieldRef(f *FormFieldDict) Reference {
+	if ref, ok := pdf.fields[f]; ok {
+		return ref
+	}
+	ref := pdf.CreateObject()
+	pdf.fields[f] = ref
+	return ref
+}
+
+// gopdfgo: widgetParents zwraca pole każdego widżetu niezłączonego z polem. Widżet zapisuje je jako
+// /Parent (ISO 32000-1 § 12.7.3.1, tabela 220: wymagane, gdy pole jest dzieckiem innego); przejęty
+// kod tego wpisu nie zapisywał.
+func (a AcroForm) widgetParents() map[*AnnotationDict]*FormFieldDict {
+	out := make(map[*AnnotationDict]*FormFieldDict)
+	var aux func(field *FormFieldDict)
+	aux = func(field *FormFieldDict) {
+		if _, ok := field.shouldBeMerged(); ok {
+			return
+		}
+		for _, w := range field.Widgets {
+			out[w.AnnotationDict] = field
+		}
+		for _, kid := range field.Kids {
+			aux(kid)
+		}
+	}
+	for _, fi := range a.Fields {
+		aux(fi)
 	}
 	return out
 }

@@ -316,6 +316,8 @@ func (a *AnnotationDict) pdfContent(pdf pdfWriter, ref Reference) (StreamHeader,
 	var form string
 	if field := pdf.mergedAccroFields[a]; field != nil {
 		form = field.mergedFields(pdf, ref)
+	} else if field := pdf.widgetParents[a]; field != nil {
+		form = "/Parent " + pdf.fieldRef(field).String() // gopdfgo
 	}
 
 	return StreamHeader{}, fmt.Sprintf("<<%s %s %s>>", base, subtype, form), nil

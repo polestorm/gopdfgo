@@ -3082,6 +3082,22 @@ zależnością modułu):
   własny `pdf/signature.go` (`AddSignatureField`), 2026-11-23, ADR 0051, ISO 32000-1 § 12.7.4.5, ISO 19005-2
   § 6.3.2–6.3.3, ISO 14289-1 § 7.18.4: pole `/FT /Sig` bez `/V` połączone z widżetem `/F 4` i pustą formą
   `/AP /N`; `/AcroForm` bez `/SigFlags`. Model `pdflib` (pola formularza, scalanie pola z widżetem) bez zmian.
+- 2026-11-30, ADR 0056 i ADR 0051 pkt 11: pole podpisu z HTML zapisywane jako osobny obiekt (`/FT /Sig /T /TU
+  /Kids [widżet]`), a widżet z `/Parent`. Zmienione pliki:
+  - `pdf/signature.go`: `SeparateWidget: true`;
+  - `pdflib/model/acroform.go`:
+    - nowe pole `FormFieldDict.SeparateWidget`, które wyłącza scalanie pola z jedynym widżetem;
+    - `pdfWriter.fieldRef`: numer obiektu pola przydzielany przy pierwszym użyciu;
+    - `AcroForm.widgetParents`;
+  - `pdflib/model/annotations.go`: widżet niezłączony z polem zapisuje `/Parent`;
+  - `pdflib/model/model.go` i `write.go`: mapa `widgetParents`.
+
+  Przejęty kod nie zapisywał `/Parent` w widżetach pól z kilkoma widżetami, czyli w dzieciach pola, a ISO
+  32000-1 § 12.7.3.1, tabela 220 wymaga go u każdego dziecka. Powód zmiany: podpis zmienia wtedy tylko
+  obiekt pola, a nie widżet wskazywany przez `OBJR` drzewa struktury. Przy zapisie łączonym EU DSS uznawał
+  drugi podpis po certyfikacji P=2 w PDF z tagami za zmianę zabronioną przez `/DocMDP`. Rdzeń nie tworzy
+  innych pól formularza, więc pliki bez pól podpisu się nie zmieniają. Sprawdzone 2026-11-30 binarkami
+  sprzed zmiany i po niej: 40 dokumentów `testdata/documents` i `testdata/comparison` ma identyczne bajty.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

@@ -158,6 +158,7 @@ func (cat *Catalog) setupWriter(pdf *pdfWriter) {
 	pdf.catalog = catalogRef
 	// fetch the form field to be merged to annotation
 	pdf.mergedAccroFields = cat.AcroForm.toBeMerged()
+	pdf.widgetParents = cat.AcroForm.widgetParents() // gopdfgo
 }
 
 // returns the Dictionary of `cat`
