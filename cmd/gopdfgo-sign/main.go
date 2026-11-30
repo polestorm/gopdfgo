@@ -12,7 +12,8 @@
 // sieciowe są możliwe tylko z podanym -tsa; B-T i B-LT bez -tsa kończą się błędem.
 //
 // -field wskazuje istniejące puste pole podpisu (np. z atrybutu data-pdf-signature w HTML); bez niego
-// podpis trafia do nowego niewidocznego pola. Polecenie jest osobnym programem, żeby zwalidowana
+// podpis trafia do nowego niewidocznego pola. -certify 1–3 robi z podpisu podpis certyfikujący /DocMDP
+// (ADR 0056) z poziomem dozwolonych później zmian. Polecenie jest osobnym programem, żeby zwalidowana
 // binarka gopdfgo nie zawierała kodu podpisu (ADR 0049 pkt 4).
 package main
 
@@ -71,6 +72,7 @@ func run(args []string, getenv func(string) string, stderr io.Writer) error {
 	name := flags.String("name", "", "signer's name (/Name)")
 	contact := flags.String("contact", "", "signer's contact (/ContactInfo)")
 	field := flags.String("field", "", "name of an existing empty signature field (e.g. from data-pdf-signature); default: a new invisible field")
+	certify := flags.Int("certify", 0, "certification signature with allowed later changes: 1 none, 2 form filling and signing, 3 also annotations; 0 (default) an ordinary signature")
 	timeout := flags.Duration("timeout", time.Minute, "time limit for the whole signature, connections included")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -86,6 +88,10 @@ func run(args []string, getenv func(string) string, stderr io.Writer) error {
 	}
 
 	opts := sign.Options{Reason: *reason, Location: *location, Name: *name, ContactInfo: *contact, FieldName: *field}
+	if *certify < 0 || *certify > 3 {
+		return usagef("-certify must be 0, 1, 2 or 3")
+	}
+	opts.Certify = sign.Permission(*certify)
 	switch strings.ToUpper(*level) {
 	case "B-B", "BB":
 		opts.Level = sign.LevelBB

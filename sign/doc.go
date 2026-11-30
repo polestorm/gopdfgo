@@ -85,6 +85,21 @@
 //		CRLs:          [][]byte{caCRL},
 //	}
 //
+// Certification signature (ISO 32000-1 § 12.8.2.2): Options.Certify makes the signature a certification
+// signature with a /DocMDP reference and the catalog's /Perms entry. It must be the first signature of the file
+// (ErrCertifyNotFirst). NoChanges allows no later changes, FormFilling allows filling in forms and signing existing
+// signature fields, Annotations also allows annotations:
+//
+//	opts.Certify = sign.NoChanges
+//	certified, err := sign.SignPDF(ctx, result.PDF, opts)
+//
+// SignPDF respects the restrictions already in a file. After NoChanges any further signature gives ErrCertified.
+// After FormFilling or Annotations only an existing empty field (Options.FieldName) can be signed, because a new
+// invisible field is a new annotation. A field locked by an earlier signature's /FieldMDP gives ErrFieldLocked.
+// Validation data (B-LT) and document timestamps are not restricted by /DocMDP (ETSI EN 319 142-1
+// § 5.4.2.3, § 5.4.3), so every level works with every certification level. The package only reads these
+// entries; it does not verify earlier signatures.
+//
 // An external signer (HSM, smart card, remote qualified signature) implements crypto.Signer:
 // Public returns the public key from the certificate, and Sign(rand, digest, crypto.SHA256) receives the
 // SHA-256 digest of the signed attributes and returns an RSA PKCS#1 v1.5 signature or an ECDSA one in DER.

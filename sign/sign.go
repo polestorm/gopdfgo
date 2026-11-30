@@ -43,6 +43,12 @@ var (
 	ErrUnknownField = errors.New("sign: no signature field with this name")
 	// ErrFieldNotEmpty: the field named by Options.FieldName is already signed.
 	ErrFieldNotEmpty = errors.New("sign: signature field already signed")
+	// ErrCertifyNotFirst: a certification signature (Options.Certify) must be the first signature of the file.
+	ErrCertifyNotFirst = errors.New("sign: a certification signature must be the first signature")
+	// ErrCertified: the file's certification signature (/DocMDP) does not allow this signature.
+	ErrCertified = errors.New("sign: not allowed by the certification signature")
+	// ErrFieldLocked: the field is locked by an earlier signature (/FieldMDP).
+	ErrFieldLocked = errors.New("sign: signature field locked by an earlier signature")
 )
 
 // Level is the PAdES signature level (ETSI EN 319 142-1 § 6).
@@ -105,6 +111,10 @@ type Options struct {
 	// unchanged. An unknown name gives ErrUnknownField, a signed field ErrFieldNotEmpty. Empty means a new
 	// invisible field on the first page with the first free name among Signature1, Signature2…
 	FieldName string
+	// Certify makes this a certification signature (ISO 32000-1 § 12.8.2.2) with the given level of
+	// allowed later changes: the signature dictionary gets a /DocMDP reference and the catalog /Perms. It
+	// must be the first signature of the file (ErrCertifyNotFirst). Zero means an ordinary signature.
+	Certify Permission
 
 	// Level is the signature level; zero means LevelBB (no network connections).
 	Level Level
@@ -136,6 +146,9 @@ func SignPDF(ctx context.Context, pdf []byte, opts Options) ([]byte, error) {
 	}
 	if opts.Level < LevelBB || opts.Level > LevelBLT {
 		return nil, fmt.Errorf("sign: unknown level %v", opts.Level)
+	}
+	if opts.Certify < NotCertified || opts.Certify > Annotations {
+		return nil, fmt.Errorf("sign: unknown certification level %d", opts.Certify)
 	}
 	if opts.Level >= LevelBT && opts.TSA == nil {
 		return nil, ErrNoTSA
@@ -289,9 +302,39 @@ func prepareUpdate(f *pdfFile, opts Options, when time.Time, reserve int) (*upda
 	case *pdfDict:
 		form = v
 	}
+	state, err := readMDP(f, root, form)
+	if err != nil {
+		return nil, err
+	}
+	if err := state.check(opts); err != nil {
+		return nil, err
+	}
 	if form == nil {
 		form = newDict()
 		root.set("AcroForm", form)
+	}
+	// podpis certyfikujący: /Perms /DocMDP w katalogu (§ 12.8.4, tabela 258)
+	if opts.Certify != NotCertified {
+		switch v := root.get("Perms").(type) {
+		case pdfRef:
+			obj, err := f.resolve(v)
+			if err != nil {
+				return nil, err
+			}
+			perms, ok := obj.(*pdfDict)
+			if !ok {
+				return nil, malformed("/Perms is not a dictionary")
+			}
+			perms.set("DocMDP", sigRef)
+			rewrite(v, perms)
+		case *pdfDict:
+			v.set("DocMDP", sigRef)
+		default:
+			perms := newDict()
+			perms.set("DocMDP", sigRef)
+			root.set("Perms", perms)
+		}
+		rewrite(rootRef, root)
 	}
 	if formHolder.num == 0 {
 		rewrite(rootRef, root)

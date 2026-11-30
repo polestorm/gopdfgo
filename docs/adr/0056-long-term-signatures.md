@@ -1,6 +1,7 @@
 # ADR 0056: Podpis długoterminowy: PAdES B-LTA z odnowieniem archiwalnym i podpis certyfikujący `/DocMDP`
 
-Status: proponowana 2026-11-30 (prośba użytkownika o rozważenie etapu); kontynuacja ADR 0050 i 0051, punkty
+Status: przyjęta 2026-11-30 (decyzja użytkownika: zacząć od rundy A); runda A zrobiona 2026-11-30, runda B do
+zrobienia. Kontynuacja ADR 0050 i 0051, punkty
 „Dalej” z ADR 0050: B-LTA, `/DocMDP`, poszanowanie istniejącego `/DocMDP`, przedłużanie istniejących podpisów.
 
 ## Kontekst
@@ -25,25 +26,31 @@ modułem. Wtedy kod CMS, klient TSA i zbieranie danych o odwołaniu przejdą do 
 z którego skorzysta też goxadesgo przy XAdES-T: XAdES-T potrzebuje klienta RFC 3161 i OCSP/CRL, nie
 potrzebuje natomiast zapisu CMS SignedData.
 
-## Decyzja (proponowana)
+## Decyzja
 
 ### Runda A: `/DocMDP`
 
 1. `Options.Certify` (0 = zwykły podpis; `sign.NoChanges`, `sign.FormFilling`, `sign.Annotations` = P 1, 2, 3).
    Słownik podpisu dostaje `/Reference [<< /Type /SigRef /TransformMethod /DocMDP /TransformParams
-   << /Type /TransformParams /P n /V /1.2 >> >>]`, bez `/DigestMethod`, `/DigestValue` i `/DigestLocation`
-   (ETSI EN 319 142-1 tych pól zabrania, w PDF 2.0 są przestarzałe). Katalog dostaje `/Perms << /DocMDP ref >>`.
+   << /Type /TransformParams /P n /V /1.2 >> >>]`, bez `/DigestMethod`, `/DigestValue` i `/DigestLocation`.
+   Te pola są opcjonalne, a ETSI EN 319 142-1 ich nie wymaga. Poprawka 2026-11-30: wcześniejsza wersja tego
+   punktu mówiła, że ETSI ich zabrania. W tekście V1.2.1 takiego zakazu nie ma; zakaz `/Reference` dotyczy tylko
+   słownika znacznika czasu dokumentu (§ 5.4.3). Katalog dostaje `/Perms << /DocMDP ref >>`.
 2. Podpis certyfikujący musi być pierwszym podpisem w pliku: plik z już istniejącym podpisem daje
    `ErrCertifyNotFirst`.
 3. Poszanowanie istniejącego `/DocMDP` przy każdym podpisie. Przy P=1 nowy podpis daje `ErrCertified`. Przy
    P=2 i 3 wolno podpisać istniejące puste pole (`FieldName`). Nowe pole niewidoczne to nowa adnotacja
    widżetu, więc daje `ErrCertified` z podpowiedzią, żeby użyć pola z HTML (ADR 0051). `/FieldMDP` (`/Lock`)
    na razie tylko odczytujemy: podpis pola zablokowanego zmianą jest błędem.
-4. Dopuszczalność DSS i znacznika dokumentu po certyfikacji z P=1. Według ISO 32000-2 § 12.8.2.2 i ETSI EN
-   319 142-1 aktualizacje z DSS i z `/DocTimeStamp` nie liczą się do zmian ograniczanych przez `/DocMDP`. Tak
-   rozumiemy te normy i sprawdzimy to na ich tekście w rundzie A. Jeśli tak jest, B-LT i B-LTA działają przy
-   każdym P. Jeśli nie, połączenie P=1 z poziomem powyżej B-T daje błąd, a kopie kontrolowane z archiwizacją
-   dostają P=2.
+4. Dopuszczalność DSS i znacznika dokumentu po certyfikacji z P=1 potwierdza tekst ETSI EN 319 142-1 V1.2.1
+   (2024-01):
+   - § 5.4.2.3: „DocMDP restrictions (see ISO 32000-1 [1], clause 12.8.2.2) shall not apply to incremental
+     updates to a PDF document containing a DSS dictionary and associated VRI, Certs, CRLs and OCSPs”;
+     uwaga do tego punktu mówi, że P=1 „does not allow any change but allows Document Time-stamps”;
+   - § 5.4.3: „When evaluating the DocMDP restrictions […] the presence of a Document Time-stamp dictionary
+     item shall be ignored”.
+
+   B-LT i B-LTA działają więc przy każdym P.
 
 ### Runda B: znacznik czasu dokumentu i poziom B-LTA
 
@@ -109,8 +116,37 @@ potrzebuje natomiast zapisu CMS SignedData.
 - Aplikacja, która archiwizuje podpisane pliki, musi sama pilnować terminów z `ArchiveDeadline`. Bez tego B-LTA
   traci sens po wygaśnięciu certyfikatu TSA.
 
+## Stan rundy A (2026-11-30): `/DocMDP`
+
+Zrobione:
+- `sign/mdp.go`:
+  - `Permission` z wartościami `NotCertified`, `NoChanges`, `FormFilling`, `Annotations`;
+  - odczyt `/Perms /DocMDP`, `/Reference` z `/DocMDP` w podpisanych polach (starszy zapis bez `/Perms`)
+    i `/FieldMDP` z `/Action` `/All`, `/Include` i `/Exclude`;
+  - nazwa w `/Fields` obejmuje pola potomne.
+- `Options.Certify`.
+- Błędy `ErrCertifyNotFirst`, `ErrCertified` i `ErrFieldLocked`.
+- `walkFields`: wspólne przejście drzewa pól, z którego korzysta też `findField`.
+- `gopdfgo-sign -certify 0|1|2|3`.
+
+Puste pola z HTML nie są podpisami, więc nie blokują certyfikacji. `/Lock` niepodpisanego pola, czyli blokada
+zakładana dopiero przy jego podpisaniu, nie jest jeszcze zapisywana do `/Reference` z `/FieldMDP`. gopdfgo
+takich pól nie tworzy.
+
+Sprawdzenie:
+- testy `sign/mdp_test.go`:
+  - P 1–3 na PDF zwykłym, PDF/A-2a + PDF/UA-1 i PDF/A-2b, z kontrolą `/Perms`, `/Reference` i `/TransformParams`;
+  - P=1 z B-LT, gdzie DSS jest w osobnej aktualizacji, a kolejny podpis daje `ErrCertified`;
+  - P=2 i P=3 w polach z HTML: drugie pole wolno podpisać, nowe pole niewidoczne daje `ErrCertified`;
+  - certyfikacja po podpisie daje `ErrCertifyNotFirst`;
+  - `/FieldMDP` dla `/All`, `/Include` i `/Exclude`, z nazwą w UTF-16 i w Latin-1.
+- `pdfsig` (Poppler 26.10.0) i `openssl cms -verify`: każdy podpis ważny. `pdfsig` nie pokazuje poziomu
+  certyfikacji.
+- veraPDF 1.30.4: zgodne PDF/A-2b po certyfikacji z P=1 i P=3 oraz po P=1 z B-LT, a także PDF/A-2a i PDF/UA-1
+  po P=2 i po dwóch podpisach przy P=2 i P=3.
+- EU DSS: jeszcze nie. Wysłanie plików testowych czeka na zgodę użytkownika, ADR 0050 pkt 7.
+
 ## Do decyzji użytkownika
 
-- Kolejność rund: proponujemy A przed B, bo A jest mniejsza i usuwa dzisiejszy cichy błąd (pkt 3).
-- Zgoda na wysłanie plików testowych do EU DSS, jak 2026-11-23. Prośba z 2026-11-30 mówi „sprawdzone w EU
-  DSS”, co odczytujemy jako tę zgodę dla plików testowych.
+- Zgoda na wysłanie plików testowych do EU DSS, jak 2026-11-23: dla rundy A (rozpoznanie podpisu
+  certyfikującego) i dla rundy B (PAdES-BASELINE-LTA).

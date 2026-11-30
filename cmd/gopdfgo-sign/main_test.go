@@ -129,6 +129,20 @@ func TestSignCommandPEM(t *testing.T) {
 		t.Fatal(err)
 	}
 	pdfsigValid(t, out2, 2)
+
+	// podpis certyfikujący P=1: wpis /DocMDP, kolejny podpis odrzucony
+	out3 := filepath.Join(f.dir, "out3.pdf")
+	if err := run([]string{"-in", f.pdf, "-out", out3, "-key", f.combo, "-cert", f.combo, "-certify", "1"}, os.Getenv, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if certified, _ := os.ReadFile(out3); !bytes.Contains(certified, []byte("/TransformMethod /DocMDP")) {
+		t.Error("brak /DocMDP po -certify 1")
+	}
+	pdfsigValid(t, out3, 1)
+	err = run([]string{"-in", out3, "-out", filepath.Join(f.dir, "out4.pdf"), "-key", f.combo, "-cert", f.combo}, os.Getenv, &stderr)
+	if !errors.Is(err, sign.ErrCertified) {
+		t.Errorf("podpis po -certify 1: %v", err)
+	}
 }
 
 func TestSignCommandPKCS12(t *testing.T) {
@@ -215,6 +229,7 @@ func TestSignCommandErrors(t *testing.T) {
 		{append(base, "-password-env", "X"), true, nil},
 		{[]string{"-in", f.pdf, "-out", out, "-key", f.key}, true, nil},
 		{append(base, "-field", "Brak"), false, sign.ErrUnknownField},
+		{append(base, "-certify", "4"), true, nil},
 		{[]string{"-in", f.pdf, "-out", out, "-key", f.key, "-cert", f.chain}, false, keyfile.ErrNoCertificate},
 	}
 	for i, c := range cases {

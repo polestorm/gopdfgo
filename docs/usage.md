@@ -111,10 +111,13 @@ signed, err := sign.SignPDF(ctx, result.PDF, sign.Options{
   signature field over its box (first page, first fragment), tagged as `Form` in PDF/UA. The element's own HTML
   content is what the reader sees. `sign.Options.FieldName` (or `gopdfgo-sign -field`) signs into that field,
   and any other signing program can fill it too.
+- Certification signatures (`sign.Options.Certify`, `gopdfgo-sign -certify 1|2|3`): the first signature can fix
+  which later changes are allowed (`/DocMDP`: none; form filling and signing; also annotations), e.g. for
+  controlled copies. Signing respects the restrictions of a certified file and `/FieldMDP` locks of earlier
+  signatures, and gives an error instead of writing a signature that would break them.
 - Checked with `pdfsig`, `openssl cms`, `openssl ts`, veraPDF and the EU DSS validator, which recognises the
   test signatures as PAdES-BASELINE-B, -T and -LT (its only objection is the untrusted test certificate).
-- Not yet: document timestamps (B-LTA), certification signatures (`/DocMDP`), signing encrypted files,
-  verifying signatures.
+- Not yet: document timestamps (B-LTA), signing encrypted files, verifying signatures.
 
 ## Command line
 

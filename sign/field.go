@@ -20,6 +20,9 @@ func signatureDict(opts Options, when time.Time, reserve int) []byte {
 	sig.Write(bytes.Repeat([]byte("0"), 2*reserve))
 	sig.WriteString("> /M ")
 	writeObject(&sig, pdfString(pdfDate(when)))
+	if opts.Certify != NotCertified {
+		sig.WriteString(" " + docMDPReference(opts.Certify))
+	}
 	for _, entry := range []struct{ key, value string }{
 		{"Name", opts.Name}, {"Reason", opts.Reason}, {"Location", opts.Location}, {"ContactInfo", opts.ContactInfo},
 	} {
@@ -36,9 +39,49 @@ func signatureDict(opts Options, when time.Time, reserve int) []byte {
 // kropkami, ISO 32000-1 § 12.7.3.2). Pole ma być obiektem pośrednim, polem podpisu (/FT /Sig, także
 // dziedziczone po rodzicu) i nie mieć wartości /V; inaczej ErrUnknownField albo ErrFieldNotEmpty.
 func findField(f *pdfFile, form *pdfDict, name string) (pdfRef, *pdfDict, error) {
+	var (
+		found    pdfRef
+		field    *pdfDict
+		foundErr error
+	)
+	err := walkFields(f, form, func(full string, ref pdfRef, d *pdfDict, ft pdfObject) bool {
+		if full != name {
+			return true
+		}
+		switch {
+		case ft != pdfName("Sig"):
+			foundErr = fmt.Errorf("%w: field %q is not a signature field", ErrUnknownField, name)
+		case hasValue(d):
+			foundErr = fmt.Errorf("%w: field %q", ErrFieldNotEmpty, name)
+		default:
+			found, field = ref, d
+		}
+		return false
+	})
+	switch {
+	case err != nil:
+		return pdfRef{}, nil, err
+	case foundErr != nil:
+		return pdfRef{}, nil, foundErr
+	case field == nil:
+		return pdfRef{}, nil, fmt.Errorf("%w: %q", ErrUnknownField, name)
+	}
+	return found, field, nil
+}
+
+// hasValue mówi, czy pole ma wartość /V inną niż null.
+func hasValue(field *pdfDict) bool {
+	v := field.get("V")
+	return v != nil && v != (pdfNull{})
+}
+
+// walkFields przechodzi drzewo pól /AcroForm w kolejności dokumentu i woła visit dla każdego pola
+// z nazwą częściową /T: pełna nazwa, odwołanie, słownik i typ pola (/FT, także dziedziczony). visit
+// zwraca false, żeby zakończyć przechodzenie.
+func walkFields(f *pdfFile, form *pdfDict, visit func(full string, ref pdfRef, field *pdfDict, ft pdfObject) bool) error {
 	fieldsObj, err := f.resolve(form.get("Fields"))
 	if err != nil {
-		return pdfRef{}, nil, err
+		return err
 	}
 	fields, _ := fieldsObj.(pdfArray)
 	type entry struct {
@@ -63,7 +106,7 @@ func findField(f *pdfFile, form *pdfDict, name string) (pdfRef, *pdfDict, error)
 		seen[e.ref.num] = true
 		obj, err := f.resolve(e.ref)
 		if err != nil {
-			return pdfRef{}, nil, err
+			return err
 		}
 		field, ok := obj.(*pdfDict)
 		if !ok {
@@ -81,18 +124,12 @@ func findField(f *pdfFile, form *pdfDict, name string) (pdfRef, *pdfDict, error)
 		if v := field.get("FT"); v != nil {
 			ft = v
 		}
-		if named && full == name {
-			if ft != pdfName("Sig") {
-				return pdfRef{}, nil, fmt.Errorf("%w: field %q is not a signature field", ErrUnknownField, name)
-			}
-			if v := field.get("V"); v != nil && v != (pdfNull{}) {
-				return pdfRef{}, nil, fmt.Errorf("%w: field %q", ErrFieldNotEmpty, name)
-			}
-			return e.ref, field, nil
+		if named && !visit(full, e.ref, field, ft) {
+			return nil
 		}
 		kidsObj, err := f.resolve(field.get("Kids"))
 		if err != nil {
-			return pdfRef{}, nil, err
+			return err
 		}
 		kids, _ := kidsObj.(pdfArray)
 		for i := len(kids) - 1; i >= 0; i-- {
@@ -101,7 +138,7 @@ func findField(f *pdfFile, form *pdfDict, name string) (pdfRef, *pdfDict, error)
 			}
 		}
 	}
-	return pdfRef{}, nil, fmt.Errorf("%w: %q", ErrUnknownField, name)
+	return nil
 }
 
 // decodeText rozkodowuje ciąg tekstowy (ISO 32000-1 § 7.9.2.2): UTF-16BE ze znacznikiem BOM, UTF-8
