@@ -1,7 +1,6 @@
 # ADR 0056: Podpis długoterminowy: PAdES B-LTA z odnowieniem archiwalnym i podpis certyfikujący `/DocMDP`
 
-Status: przyjęta 2026-11-30 (decyzja użytkownika: zacząć od rundy A); runda A zrobiona 2026-11-30, runda B do
-zrobienia. Kontynuacja ADR 0050 i 0051, punkty
+Status: przyjęta 2026-11-30 (decyzja użytkownika: zacząć od rundy A); runda A i runda B zrobione 2026-11-30. Kontynuacja ADR 0050 i 0051, punkty
 „Dalej” z ADR 0050: B-LTA, `/DocMDP`, poszanowanie istniejącego `/DocMDP`, przedłużanie istniejących podpisów.
 
 ## Kontekst
@@ -186,6 +185,72 @@ Pozostałe sprawdzenia:
   Factur-X, PDF/A-2a i PDF/UA-1 po B-T i B-LT;
 - 40 dokumentów korpusu bez pól podpisu ma bajty identyczne z binarką sprzed zmiany.
 
-## Do decyzji użytkownika
+## Stan rundy B (2026-11-30): B-LTA i odnowienie archiwalne
 
-- Start rundy B (B-LTA z odnowieniem) i wysłanie jej plików testowych do EU DSS.
+Zrobione:
+- `sign/archive.go`:
+  - `AddDocumentTimestamp`, `AddValidationData`, `ArchiveDeadline` i `ArchiveOptions`;
+  - błędy `ErrNoSignatures` i `ErrNoTimestamp`;
+  - odczyt istniejących podpisów (`/ETSI.CAdES.detached`, `/adbe.pkcs7.detached`), ich znaczników
+    (`signature-time-stamp-token`, także kilka wartości), znaczników dokumentu (`/ETSI.RFC3161`) i słownika
+    DSS. Odczyt jest strukturalny: certyfikaty, podpisujący według SignerIdentifier, `genTime`. Podpisów
+    nie sprawdzamy.
+- `LevelBLTA` w `SignPDF`: B-LT, a potem `AddDocumentTimestamp`. DSS po B-LT ma już wszystko, więc trzecia
+  aktualizacja to sam znacznik.
+- `writeUpdate`: wspólny zapis aktualizacji z `/ByteRange` i skrótem dla podpisu i znacznika. `requestTimestamp`
+  dostaje imprint, więc klient TSA zostaje jeden.
+- `appendDSS` bez nowego wpisu `/VRI` przy `AddValidationData` i `AddDocumentTimestamp`, zgodnie z ETSI EN 319
+  142-1 § 6.3 v, wg którego `/VRI` nie powinien być używany. Wpis `/VRI` przy B-LT z `SignPDF` zostaje jak był.
+- `gopdfgo-sign -level B-LTA`, `-timestamp-only` i `-deadline`.
+
+Ustalenie z testów: przy odnowieniu dane o ważności certyfikatu TSA wcześniejszego znacznika dokumentu
+są najpierw pobierane (`Revocation`), a dopiero potem brane z DSS pliku. Pierwsza wersja brała je z DSS:
+lista CRL urzędu zapisana przy B-LT obejmowała też certyfikat drugiego TSA, ale pochodziła sprzed
+znacznika, więc nie dowodzi jego ważności w chwili znacznika. Dla pozostałych certyfikatów (podpisujących
+i TSA znaczników podpisów) pierwszeństwo mają dane z DSS. Te certyfikaty mogły od tego czasu wygasnąć,
+a responder OCSP przestać odpowiadać.
+
+Sprawdzenie:
+- testy `sign/archive_test.go`:
+  - B-LTA na PDF zwykłym, PDF/A-2b i PDF/A-2a + PDF/UA-1, RSA i P-256; kolejność aktualizacji podpis, DSS,
+    znacznik;
+  - słownik znacznika: zakazane i odradzane klucze z § 5.4.3; imprint tokenu jest skrótem `/ByteRange`;
+  - odnowienie znacznikiem od innego TSA: DSS między znacznikami ma dane drugiego TSA (jedno żądanie
+    OCSP, zero żądań CRL), a `ArchiveDeadline` przed odnowieniem i po nim daje `NotAfter` właściwego TSA;
+  - B-T przedłużony do B-LT (`AddValidationData`, powtórzenie bez braków nie zmienia pliku) i do B-LTA,
+    na pliku z certyfikacją P=1;
+  - błędy, a także sam znacznik dokumentu na pliku bez podpisów.
+- uszkodzone pliki (`TestArchiveDamagedInputDoesNotPanic`) i fuzzer `FuzzArchiveInventory` z ziarnami
+  w `sign/testdata/fuzz`. Krótki przebieg lokalny 2026-11-30 (60 s, `-parallel 2`) dał 18 904 wykonania,
+  84 nowe wejścia i ani jednej paniki.
+
+  Fuzzer wymaga `-fuzzminimizetime` krótszego niż domyślne 60 s. Inaczej każde wejście z nowym pokryciem
+  jest minimalizowane przez minutę, a licznik wykonań stoi. To nie było zawieszenie: każde pojedyncze
+  wykonanie trwało ułamek sekundy, co sprawdził osobny test ze strażnikiem czasu.
+- `openssl ts -verify` na każdym znaczniku dokumentu (dane: bajty `/ByteRange`): „Verification: OK”.
+  `pdfsig` (Poppler 26.10.0) nie zna `/SubFilter /ETSI.RFC3161`. Znacznik pokazuje jako „Signature Type:
+  unknown” i kończy się kodem 1, a podpisy CAdES w tym samym pliku ocenia jako ważne.
+- veraPDF 1.30.4: zgodne PDF/A-2b, PDF/A-3b, Factur-X (3b), PDF/A-2a i PDF/UA-1 po B-LTA z odnowieniem.
+
+## Walidacja EU DSS, runda B (2026-11-30)
+
+Za zgodą użytkownika (prośba z 2026-11-30: „sprawdzone w EU DSS jako PAdES-BASELINE-LTA” i „zaczynaj” dla
+rundy B) trzy pliki testowe wysłano do tej samej usługi co w rundzie A. Raporty leżą poza gitem
+w `bench/dss/`.
+
+| Plik | Format | Znaczniki w raporcie |
+|---|---|---|
+| PDF/A-2b, B-LTA (`SignPDF`) | PAdES-BASELINE-LTA | znacznik podpisu i znacznik dokumentu (ArchiveTimestampType PAdES) |
+| PDF/A-2b, B-LTA po odnowieniu, drugi TSA | PAdES-BASELINE-LTA | znacznik podpisu i dwa znaczniki dokumentu |
+| PDF/A-2a + PDF/UA-1, certyfikacja P=1, B-T → B-LT → B-LTA | PAdES-BASELINE-LTA | znacznik podpisu i znacznik dokumentu; bez ostrzeżenia `/DocMDP` |
+
+Każdy podpis ma wynik INDETERMINATE / NO_CERTIFICATE_CHAIN_FOUND. Ograniczenia NOT OK i ostrzeżenia mają
+te same klucze co przy B-LT 2026-11-23, policzone dla każdego znacznika osobno: `BBB_XCV_CCCBB`,
+`QUAL_CERT_TRUSTED_LIST_REACHED`, `ADEST_ROBVPIIC`, `ARCH_IRTVBBA`, `LTV_ABSV`, `ARCH_LTVV`, `BSV_IXCVRC`
+i `QUAL_IS_ADES`. Wszystkie wynikają z łańcucha testowego spoza list zaufania UE.
+
+## Dalej
+
+- Kampania fuzzera `FuzzArchiveInventory` na M5 Pro, według reguły globalnej. Wynik trafi tu, a nowe ziarna
+  do `sign/testdata/fuzz`.
+- `/Lock` niepodpisanego pola zapisywany przy podpisie jako `/Reference` z `/FieldMDP` (runda A, uwaga).

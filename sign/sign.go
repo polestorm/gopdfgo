@@ -25,7 +25,7 @@ var (
 	// ErrEncrypted: the input file is encrypted (round 1 does not sign encrypted files).
 	ErrEncrypted = errors.New("sign: encrypted files are not supported")
 	// ErrNoTSA: level B-T or B-LT without Options.TSA.
-	ErrNoTSA = errors.New("sign: levels B-T and B-LT require Options.TSA")
+	ErrNoTSA = errors.New("sign: levels B-T, B-LT and B-LTA, and document timestamps, require a TSA")
 	// ErrNoHTTPClient: a TSAClient or RevocationClient without HTTPClient.
 	ErrNoHTTPClient = errors.New("sign: no HTTPClient (the package connects only through a client passed explicitly)")
 	// ErrTimestamp: the TSA response is a refusal or is invalid (status, digest, nonce, token signature).
@@ -61,9 +61,12 @@ const (
 	LevelBT
 	// LevelBLT: LevelBT plus certificate validation data (a DSS dictionary in a second incremental update).
 	LevelBLT
+	// LevelBLTA: LevelBLT plus a document timestamp (/DocTimeStamp, /SubFilter /ETSI.RFC3161) from Options.TSA
+	// in a third incremental update, covering the whole file with the DSS. AddDocumentTimestamp renews it.
+	LevelBLTA
 )
 
-// String returns the name of the level according to ETSI: B-B, B-T, B-LT.
+// String returns the name of the level according to ETSI: B-B, B-T, B-LT, B-LTA.
 func (l Level) String() string {
 	switch l {
 	case LevelBB:
@@ -72,6 +75,8 @@ func (l Level) String() string {
 		return "B-T"
 	case LevelBLT:
 		return "B-LT"
+	case LevelBLTA:
+		return "B-LTA"
 	}
 	return "Level(" + strconv.Itoa(int(l)) + ")"
 }
@@ -144,7 +149,7 @@ func SignPDF(ctx context.Context, pdf []byte, opts Options) ([]byte, error) {
 	if opts.Signer == nil || opts.Certificate == nil {
 		return nil, ErrNoSigner
 	}
-	if opts.Level < LevelBB || opts.Level > LevelBLT {
+	if opts.Level < LevelBB || opts.Level > LevelBLTA {
 		return nil, fmt.Errorf("sign: unknown level %v", opts.Level)
 	}
 	if opts.Certify < NotCertified || opts.Certify > Annotations {
@@ -153,7 +158,7 @@ func SignPDF(ctx context.Context, pdf []byte, opts Options) ([]byte, error) {
 	if opts.Level >= LevelBT && opts.TSA == nil {
 		return nil, ErrNoTSA
 	}
-	if opts.Level == LevelBLT && opts.Revocation == nil &&
+	if opts.Level >= LevelBLT && opts.Revocation == nil &&
 		len(opts.ValidationData.OCSPResponses) == 0 && len(opts.ValidationData.CRLs) == 0 {
 		return nil, fmt.Errorf("%w: level B-LT requires Options.Revocation, or OCSP responses or CRLs in Options.ValidationData", ErrNoValidationData)
 	}
@@ -186,30 +191,18 @@ func SignPDF(ctx context.Context, pdf []byte, opts Options) ([]byte, error) {
 		}
 	}
 	reserve := cmsSizeLimit(alg, opts.Certificate, opts.Chain, tokenReserve) + 32
-	update, err := prepareUpdate(f, opts, when, reserve)
+	update, err := prepareUpdate(f, opts, signatureDict(opts, when, reserve), when, true)
 	if err != nil {
 		return nil, err
 	}
-	out, bodies := appendUpdate(f, update.objects, update.trailer)
-
-	// położenie /Contents i /ByteRange w zapisanym słowniku podpisu
-	sigStart := bodies[update.sigRef.num]
-	contentsAt := sigStart + bytes.Index(out[sigStart:], []byte(contentsKey)) + len(contentsKey) - 1
-	contentsEnd := contentsAt + 2 + 2*reserve
-	rangeAt := sigStart + bytes.Index(out[sigStart:], []byte(byteRangeKey)) + len(byteRangeKey)
-	byteRange := fmt.Sprintf("0 %d %d %d", contentsAt, contentsEnd, len(out)-contentsEnd)
-	if len(byteRange) > byteRangeWidth {
-		return nil, errors.New("sign: file too large for the reserved /ByteRange")
+	out, slot, err := writeUpdate(f, update, reserve)
+	if err != nil {
+		return nil, err
 	}
-	copy(out[rangeAt:], byteRange)
-
-	digest := sha256.New()
-	digest.Write(out[:contentsAt])
-	digest.Write(out[contentsEnd:])
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	signed, err := signAttributes(ctx, digest.Sum(nil), opts.Signer, alg, opts.Certificate)
+	signed, err := signAttributes(ctx, slot.digest, opts.Signer, alg, opts.Certificate)
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +210,8 @@ func SignPDF(ctx context.Context, pdf []byte, opts Options) ([]byte, error) {
 	var unsigned []byte
 	if opts.Level >= LevelBT {
 		pool := append(append([]*x509.Certificate(nil), opts.ValidationData.Certificates...), opts.Chain...)
-		if ts, err = requestTimestamp(ctx, opts.TSA, signed.signature, pool); err != nil {
+		imprint := sha256.Sum256(signed.signature)
+		if ts, err = requestTimestamp(ctx, opts.TSA, imprint[:], pool); err != nil {
 			return nil, err
 		}
 		if len(ts.token) > tokenReserve {
@@ -230,7 +224,7 @@ func SignPDF(ctx context.Context, pdf []byte, opts Options) ([]byte, error) {
 	if len(signature) > reserve {
 		return nil, fmt.Errorf("%w: CMS signature has %d B, %d B reserved", ErrReserveTooSmall, len(signature), reserve)
 	}
-	hex.Encode(out[contentsAt+1:], signature)
+	hex.Encode(out[slot.contentsAt+1:], signature)
 	if opts.Level < LevelBLT {
 		return out, nil
 	}
@@ -240,7 +234,41 @@ func SignPDF(ctx context.Context, pdf []byte, opts Options) ([]byte, error) {
 	}
 	contents := make([]byte, reserve)
 	copy(contents, signature)
-	return appendDSS(out, contents, data, when)
+	if out, err = appendDSS(out, contents, data, when); err != nil {
+		return nil, err
+	}
+	if opts.Level < LevelBLTA {
+		return out, nil
+	}
+	// B-LTA: dane o ważności podpisu i jego znacznika są już w DSS (ETSI EN 319 142-1 § 6.3 x),
+	// więc AddDocumentTimestamp dopisze sam znacznik dokumentu
+	return AddDocumentTimestamp(ctx, out, ArchiveOptions{TSA: opts.TSA, TimestampReserve: opts.TimestampReserve,
+		Revocation: opts.Revocation, ValidationData: opts.ValidationData, Time: when})
+}
+
+// slot to położenie zarezerwowanego /Contents w zapisanej aktualizacji i skrót SHA-256 bajtów /ByteRange.
+type slot struct {
+	contentsAt, contentsEnd int
+	digest                  []byte
+}
+
+// writeUpdate dopisuje aktualizację ze słownikiem podpisu, wpisuje /ByteRange i liczy skrót bajtów,
+// które podpis obejmuje (wszystkie poza /Contents).
+func writeUpdate(f *pdfFile, update *update, reserve int) ([]byte, slot, error) {
+	out, bodies := appendUpdate(f, update.objects, update.trailer)
+	sigStart := bodies[update.sigRef.num]
+	contentsAt := sigStart + bytes.Index(out[sigStart:], []byte(contentsKey)) + len(contentsKey) - 1
+	contentsEnd := contentsAt + 2 + 2*reserve
+	rangeAt := sigStart + bytes.Index(out[sigStart:], []byte(byteRangeKey)) + len(byteRangeKey)
+	byteRange := fmt.Sprintf("0 %d %d %d", contentsAt, contentsEnd, len(out)-contentsEnd)
+	if len(byteRange) > byteRangeWidth {
+		return nil, slot{}, errors.New("sign: file too large for the reserved /ByteRange")
+	}
+	copy(out[rangeAt:], byteRange)
+	digest := sha256.New()
+	digest.Write(out[:contentsAt])
+	digest.Write(out[contentsEnd:])
+	return out, slot{contentsAt: contentsAt, contentsEnd: contentsEnd, digest: digest.Sum(nil)}, nil
 }
 
 const (
@@ -258,7 +286,9 @@ type update struct {
 
 // prepareUpdate buduje obiekty aktualizacji: słownik podpisu, pole podpisu z adnotacją widżetu,
 // przepisaną stronę (albo jej tablicę /Annots), katalog (albo słownik /AcroForm i tablicę /Fields).
-func prepareUpdate(f *pdfFile, opts Options, when time.Time, reserve int) (*update, error) {
+// sigBody to zapis słownika podpisu albo znacznika dokumentu; checkMDP włącza sprawdzenie /DocMDP
+// i /FieldMDP (znacznik dokumentu im nie podlega, ETSI EN 319 142-1 § 5.4.3).
+func prepareUpdate(f *pdfFile, opts Options, sigBody []byte, when time.Time, checkMDP bool) (*update, error) {
 	rootRef, ok := f.trailer.get("Root").(pdfRef)
 	if !ok {
 		return nil, malformed("trailer without /Root")
@@ -306,8 +336,10 @@ func prepareUpdate(f *pdfFile, opts Options, when time.Time, reserve int) (*upda
 	if err != nil {
 		return nil, err
 	}
-	if err := state.check(opts); err != nil {
-		return nil, err
+	if checkMDP {
+		if err := state.check(opts); err != nil {
+			return nil, err
+		}
 	}
 	if form == nil {
 		form = newDict()
@@ -357,7 +389,7 @@ func prepareUpdate(f *pdfFile, opts Options, when time.Time, reserve int) (*upda
 		setSigFlags()
 		field.set("V", sigRef)
 		rewrite(ref, field)
-		u.objects = append(u.objects, updateObject{ref: sigRef, body: signatureDict(opts, when, reserve)})
+		u.objects = append(u.objects, updateObject{ref: sigRef, body: sigBody})
 		for num, ref := range changed {
 			var b bytes.Buffer
 			writeObject(&b, values[num])
@@ -435,7 +467,7 @@ func prepareUpdate(f *pdfFile, opts Options, when time.Time, reserve int) (*upda
 	field.set("Rect", pdfArray{pdfNumber("0"), pdfNumber("0"), pdfNumber("0"), pdfNumber("0")})
 	field.set("P", pageRef)
 
-	u.objects = append(u.objects, updateObject{ref: sigRef, body: signatureDict(opts, when, reserve)})
+	u.objects = append(u.objects, updateObject{ref: sigRef, body: sigBody})
 	var b bytes.Buffer
 	writeObject(&b, field)
 	u.objects = append(u.objects, updateObject{ref: fieldRef, body: b.Bytes()})

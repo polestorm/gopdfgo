@@ -75,11 +75,13 @@ func dssContents(t *testing.T, pdf []byte) (certs, ocsps, crls [][]byte, vri map
 		return out
 	}
 	certs, ocsps, crls = read("Certs"), read("OCSPs"), read("CRLs")
-	vriObj, _ := f.resolve(dss.get("VRI"))
 	vri = map[string]*pdfDict{}
-	for _, key := range vriObj.(*pdfDict).keys {
-		entry, _ := f.resolve(vriObj.(*pdfDict).get(key))
-		vri[string(key)] = entry.(*pdfDict)
+	vriObj, _ := f.resolve(dss.get("VRI"))
+	if d, ok := vriObj.(*pdfDict); ok { // bez /VRI po AddValidationData (ETSI EN 319 142-1 § 6.3 v)
+		for _, key := range d.keys {
+			entry, _ := f.resolve(d.get(key))
+			vri[string(key)] = entry.(*pdfDict)
+		}
 	}
 	return certs, ocsps, crls, vri
 }
@@ -416,7 +418,7 @@ func TestContextSigner(t *testing.T) {
 	}
 }
 
-// TestVeraPDFAfterLongTerm sprawdza veraPDF-em zgodność PDF/A i PDF/UA po B-T i B-LT, gdy
+// TestVeraPDFAfterLongTerm sprawdza veraPDF-em zgodność PDF/A i PDF/UA po B-T, B-LT i B-LTA z odnowieniem, gdy
 // GOPDFGO_VERAPDF wskazuje program veraPDF (sprawdzenie długie, poza zwykłym go test).
 func TestVeraPDFAfterLongTerm(t *testing.T) {
 	verapdf := os.Getenv("GOPDFGO_VERAPDF")
@@ -430,13 +432,18 @@ func TestVeraPDFAfterLongTerm(t *testing.T) {
 		{"pdfa2b", "2b"}, {"pdfa3b", "3b"}, {"facturx", "3b"}, {"pdfua", "2a"}, {"pdfua", "ua1"},
 	}
 	for _, c := range cases {
-		for _, level := range []Level{LevelBT, LevelBLT} {
+		for _, level := range []Level{LevelBT, LevelBLT, LevelBLTA} {
 			signed, err := SignPDF(t.Context(), docs[c.doc], pki.options("rsa", level))
 			if err != nil {
 				t.Fatal(err)
 			}
 			if level == LevelBLT {
 				if signed, err = SignPDF(t.Context(), signed, pki.options("p256", level)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if level == LevelBLTA { // odnowienie: drugi znacznik dokumentu
+				if signed, err = AddDocumentTimestamp(t.Context(), signed, ArchiveOptions{TSA: pki.tsaClient(), Revocation: pki.revocationClient()}); err != nil {
 					t.Fatal(err)
 				}
 			}

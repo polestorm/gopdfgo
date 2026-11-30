@@ -8,8 +8,17 @@
 // na liście procesów) albo PEM bez szyfrowania (-key: PKCS#8, PKCS#1, SEC1; -cert i -chain: certyfikaty).
 //
 // Poziom -level: B-B (domyślny, bez połączeń sieciowych), B-T (znacznik czasu od -tsa), B-LT (B-T
-// i dane o ważności certyfikatów: OCSP i CRL z adresów zapisanych w certyfikatach). Połączenia
-// sieciowe są możliwe tylko z podanym -tsa; B-T i B-LT bez -tsa kończą się błędem.
+// i dane o ważności certyfikatów: OCSP i CRL z adresów zapisanych w certyfikatach), B-LTA (B-LT i znacznik
+// czasu dokumentu). Połączenia sieciowe są możliwe tylko z podanym -tsa; B-T, B-LT i B-LTA bez -tsa
+// kończą się błędem.
+//
+// Podpisany plik (ADR 0056):
+//
+//	gopdfgo-sign -timestamp-only -in podpisany.pdf -out archiwalny.pdf -tsa https://tsa.example/rfc3161
+//	gopdfgo-sign -deadline -in archiwalny.pdf
+//
+// -timestamp-only dopisuje brakujące dane o ważności i znacznik czasu dokumentu (B-LTA albo jego
+// odnowienie) bez klucza; -deadline wypisuje datę, przed którą trzeba dodać kolejny znacznik.
 //
 // -field wskazuje istniejące puste pole podpisu (np. z atrybutu data-pdf-signature w HTML); bez niego
 // podpis trafia do nowego niewidocznego pola. -certify 1–3 robi z podpisu podpis certyfikujący /DocMDP
@@ -33,6 +42,9 @@ import (
 	"github.com/polestorm/gopdfgo/sign"
 	"github.com/polestorm/gopdfgo/sign/keyfile"
 )
+
+// stdout przyjmuje wynik -deadline (w testach podstawiany).
+var stdout io.Writer = os.Stdout
 
 func main() {
 	if err := run(os.Args[1:], os.Getenv, os.Stderr); err != nil {
@@ -65,8 +77,10 @@ func run(args []string, getenv func(string) string, stderr io.Writer) error {
 	keyFile := flags.String("key", "", "unencrypted PEM private key (PKCS#8, PKCS#1, SEC1)")
 	certFile := flags.String("cert", "", "PEM certificate of the -key key")
 	chainFile := flags.String("chain", "", "PEM intermediate certificates (with -p12 or -key)")
-	level := flags.String("level", "B-B", "PAdES level: B-B, B-T, B-LT")
-	tsa := flags.String("tsa", "", "RFC 3161 timestamp server URL (required for B-T and B-LT; the only source of network connections)")
+	level := flags.String("level", "B-B", "PAdES level: B-B, B-T, B-LT, B-LTA")
+	tsa := flags.String("tsa", "", "RFC 3161 timestamp server URL (required for B-T, B-LT, B-LTA and -timestamp-only; the only source of network connections)")
+	timestampOnly := flags.Bool("timestamp-only", false, "add no signature: add missing validation data and a document timestamp to a signed file (B-LTA, or its renewal); needs -tsa, no key")
+	deadline := flags.Bool("deadline", false, "print the date before which the next document timestamp should be added (-in only)")
 	reason := flags.String("reason", "", "reason for signing (/Reason)")
 	location := flags.String("location", "", "place of signing (/Location)")
 	name := flags.String("name", "", "signer's name (/Name)")
@@ -83,8 +97,46 @@ func run(args []string, getenv func(string) string, stderr io.Writer) error {
 	if flags.NArg() != 0 {
 		return usagef("unexpected arguments: %q", flags.Args())
 	}
+	if *deadline {
+		if *in == "" || *out != "" || *timestampOnly {
+			return usagef("-deadline takes only -in")
+		}
+		pdf, err := os.ReadFile(*in)
+		if err != nil {
+			return err
+		}
+		when, err := sign.ArchiveDeadline(pdf)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(stdout, when.UTC().Format(time.RFC3339))
+		return err
+	}
 	if *in == "" || *out == "" {
 		return usagef("-in and -out are required")
+	}
+	if *timestampOnly {
+		if *tsa == "" {
+			return usagef("-timestamp-only requires -tsa (a timestamp server URL)")
+		}
+		if *p12 != "" || *keyFile != "" || *certFile != "" || *field != "" || *certify != 0 {
+			return usagef("-timestamp-only adds no signature: drop -p12, -key, -cert, -field and -certify")
+		}
+		pdf, err := os.ReadFile(*in)
+		if err != nil {
+			return err
+		}
+		client := &http.Client{Timeout: *timeout}
+		ctx, cancel := context.WithTimeout(context.Background(), *timeout)
+		defer cancel()
+		stamped, err := sign.AddDocumentTimestamp(ctx, pdf, sign.ArchiveOptions{
+			TSA:        sign.TSAClient{URL: *tsa, HTTPClient: client},
+			Revocation: sign.RevocationClient{HTTPClient: client},
+		})
+		if err != nil {
+			return err
+		}
+		return writeFile(*out, stamped)
 	}
 
 	opts := sign.Options{Reason: *reason, Location: *location, Name: *name, ContactInfo: *contact, FieldName: *field}
@@ -99,8 +151,10 @@ func run(args []string, getenv func(string) string, stderr io.Writer) error {
 		opts.Level = sign.LevelBT
 	case "B-LT", "BLT":
 		opts.Level = sign.LevelBLT
+	case "B-LTA", "BLTA":
+		opts.Level = sign.LevelBLTA
 	default:
-		return usagef("unknown -level %q (allowed: B-B, B-T, B-LT)", *level)
+		return usagef("unknown -level %q (allowed: B-B, B-T, B-LT, B-LTA)", *level)
 	}
 	if opts.Level >= sign.LevelBT && *tsa == "" {
 		return usagef("level %s requires -tsa (a timestamp server URL)", opts.Level)
@@ -162,7 +216,7 @@ func run(args []string, getenv func(string) string, stderr io.Writer) error {
 	if *tsa != "" {
 		client := &http.Client{Timeout: *timeout}
 		opts.TSA = sign.TSAClient{URL: *tsa, HTTPClient: client}
-		if opts.Level == sign.LevelBLT {
+		if opts.Level >= sign.LevelBLT {
 			opts.Revocation = sign.RevocationClient{HTTPClient: client}
 		}
 	}

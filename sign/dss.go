@@ -17,7 +17,8 @@ import (
 )
 
 // appendDSS dopisuje do podpisanego pliku aktualizację ze słownikiem DSS. contents to bajty ciągu
-// /Contents nowego podpisu (podpis CMS z dopełnieniem zerami).
+// /Contents nowego podpisu (podpis CMS z dopełnieniem zerami), dla którego powstaje wpis /VRI; nil
+// oznacza aktualizację bez nowego wpisu /VRI (ETSI EN 319 142-1 § 6.3 v: /VRI nie powinien być używany).
 func appendDSS(signed, contents []byte, data *validationSet, when time.Time) ([]byte, error) {
 	f, err := readPDF(signed)
 	if err != nil {
@@ -130,9 +131,11 @@ func appendDSS(signed, contents []byte, data *validationSet, when time.Time) ([]
 			entry.set(part.key, part.refs)
 		}
 	}
-	sum := sha1.Sum(contents)
-	vri.set(pdfName(strings.ToUpper(hex.EncodeToString(sum[:]))), entry)
-	dss.set("VRI", vri)
+	if contents != nil {
+		sum := sha1.Sum(contents)
+		vri.set(pdfName(strings.ToUpper(hex.EncodeToString(sum[:]))), entry)
+		dss.set("VRI", vri)
+	}
 
 	var b bytes.Buffer
 	writeObject(&b, dss)

@@ -12,7 +12,6 @@ import (
 	"context"
 	"crypto"
 	"crypto/rand"
-	"crypto/sha256"
 	_ "crypto/sha512" // SHA-384 i SHA-512 w tokenach TSA i odpowiedziach OCSP
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -100,16 +99,16 @@ type timestampResult struct {
 	genTime      time.Time
 }
 
-// requestTimestamp pobiera i sprawdza znacznik czasu dla wartości podpisu. pool to certyfikaty, wśród
-// których szukać certyfikatu TSA, gdy token go nie zawiera.
-func requestTimestamp(ctx context.Context, tsa TimestampAuthority, signature []byte, pool []*x509.Certificate) (*timestampResult, error) {
-	imprint := sha256.Sum256(signature)
+// requestTimestamp pobiera i sprawdza znacznik czasu dla skrótu SHA-256 imprint (wartości podpisu
+// albo bajtów /ByteRange znacznika dokumentu). pool to certyfikaty, wśród których szukać certyfikatu
+// TSA, gdy token go nie zawiera.
+func requestTimestamp(ctx context.Context, tsa TimestampAuthority, imprint []byte, pool []*x509.Certificate) (*timestampResult, error) {
 	nonce, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 63))
 	if err != nil {
 		return nil, err
 	}
 	nonce.Add(nonce, big.NewInt(1)) // dodatni i niezerowy
-	request := timestampRequest(imprint[:], nonce)
+	request := timestampRequest(imprint, nonce)
 	response, err := tsa.Timestamp(ctx, request)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -117,7 +116,7 @@ func requestTimestamp(ctx context.Context, tsa TimestampAuthority, signature []b
 		}
 		return nil, fmt.Errorf("sign: timestamp: %w", err)
 	}
-	return checkTimestampResponse(response, imprint[:], nonce, pool)
+	return checkTimestampResponse(response, imprint, nonce, pool)
 }
 
 // timestampRequest koduje TimeStampReq (RFC 3161 § 2.4.1): wersja 1, messageImprint z SHA-256
@@ -207,7 +206,7 @@ func checkTimestampResponse(response, imprint []byte, nonce *big.Int, pool []*x5
 		return nil, err
 	}
 	if !info.imprintAlgorithm.Equal(oidSHA256) || !bytes.Equal(info.imprint, imprint) {
-		return nil, timestampError("messageImprint is not the SHA-256 digest of the signature value")
+		return nil, timestampError("messageImprint is not the SHA-256 digest of the timestamped data")
 	}
 	if info.nonce == nil || info.nonce.Cmp(nonce) != 0 {
 		return nil, timestampError("response nonce differs from the request nonce")

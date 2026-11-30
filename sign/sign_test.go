@@ -114,7 +114,7 @@ func signOptions(id testIdentity) Options {
 }
 
 // sourceDocuments to pliki z gopdfgo, na których sprawdzamy podpis.
-func sourceDocuments(t *testing.T) map[string][]byte {
+func sourceDocuments(t testing.TB) map[string][]byte {
 	t.Helper()
 	invoice, err := os.ReadFile("../testdata/facturx/20-invoice-minimum.xml")
 	if err != nil {
@@ -345,6 +345,9 @@ func checkSignatures(t *testing.T, pdf []byte, want int) []signatureInfo {
 		}
 		sigObj, _ := f.resolve(field.get("V"))
 		sig := sigObj.(*pdfDict)
+		if sig.get("Type") == pdfName("DocTimeStamp") {
+			continue // znacznik czasu dokumentu (B-LTA): checkDocTimestamps
+		}
 		if sig.get("SubFilter") != pdfName("ETSI.CAdES.detached") || sig.get("Filter") != pdfName("Adobe.PPKLite") {
 			t.Errorf("słownik podpisu: %v %v", sig.get("Filter"), sig.get("SubFilter"))
 		}
@@ -519,13 +522,16 @@ func checkWithTools(t *testing.T, pdf []byte, sigs []signatureInfo, ca *x509.Cer
 	}
 	if pdfsig, err := exec.LookPath("pdfsig"); err == nil {
 		out, err := exec.Command(pdfsig, "-nocert", path).CombinedOutput()
-		if err != nil {
+		// Poppler 26.10 nie zna /SubFilter /ETSI.RFC3161: znacznik dokumentu pokazuje jako „Signature Type:
+		// unknown” i kończy się kodem 1; podpisy sprawdza normalnie, znaczniki sprawdza checkDocTimestampTools
+		stamped := bytes.Contains(pdf, []byte("/DocTimeStamp"))
+		if err != nil && !stamped {
 			t.Errorf("pdfsig: %v\n%s", err, out)
 		}
 		if n := strings.Count(string(out), "Signature Validation: Signature is Valid."); n != len(sigs) {
 			t.Errorf("pdfsig: ważnych podpisów %d z %d\n%s", n, len(sigs), out)
 		}
-		if got := strings.Contains(string(out), "Total document signed"); got != total {
+		if got := strings.Contains(string(out), "Total document signed"); got != total && !stamped {
 			t.Errorf("pdfsig: „Total document signed” %v, oczekiwane %v\n%s", got, total, out)
 		}
 		if !strings.Contains(string(out), "ETSI.CAdES.detached") {

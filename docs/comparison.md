@@ -95,13 +95,13 @@ fonts passed as `data:` URLs found Chromium's invoices 17–26% smaller (`docs/c
 | HTML form elements (`<input>`, `<select>`, `<textarea>`) | printed as they look | printed as they look | printed as they look |
 | Fillable PDF form fields | ✗ | ◐ created from Go code at given coordinates (not from HTML); filling and flattening existing PDF forms | ◐ signature fields placed in HTML (`data-pdf-signature`) |
 | Barcodes | ✗ | ✓ | ✗ |
-| Digital signatures: PAdES levels | ✗ | ✓ B-B, B-T, B-LT, B-LTA | ◐ B-B, B-T, B-LT (optional package `sign`; no B-LTA); checked with `pdfsig`, `openssl` and the EU DSS validator |
+| Digital signatures: PAdES levels | ✗ | ✓ B-B, B-T, B-LT, B-LTA | ✓ B-B, B-T, B-LT, B-LTA (optional package `sign`), with archive timestamp renewal (`AddDocumentTimestamp`, `ArchiveDeadline`); checked with `pdfsig`, `openssl`, veraPDF and the EU DSS validator |
 | Signing any existing PDF (incremental update, earlier signatures kept) | ✗ | ✓ | ✓ |
 | Signature fields placed in HTML (visible signature) | ✗ | ✗ (invisible only) | ✓ `data-pdf-signature`, tagged as `Form` in PDF/UA |
 | Signing from the command line | ✗ | ✓ PEM key | ✓ separate command `gopdfgo-sign`, PEM or PKCS#12 key |
 | External signers (HSM, smart card, remote signing) | ✗ | ✓ | ✓ any Go `crypto.Signer` |
 | Verifying signatures in existing PDF files | ✗ | ✓ | ✗ |
-| Certification signatures (`/DocMDP`) | ✗ | ✗ (not documented) | ✗ |
+| Certification signatures (`/DocMDP`) | ✗ | ✗ (not documented) | ✓ levels 1–3; signing respects an existing `/DocMDP` and `/FieldMDP` |
 | Reading, merging, redacting, encrypting PDF files | ✗ | ✓ | ✗ |
 | Other platforms | any OS with Chromium | WASM, C library, Java SDK | Go only |
 
@@ -113,7 +113,7 @@ margin boxes, built-in hyphenation for 24 languages, PDF/A, PDF/UA and Factur-X,
 binary that gives the same bytes for the same input.
 
 **gopdfgo is weaker at** speed and memory compared with folio, at writing systems (no right-to-left or
-vertical text), at everything that is not printing HTML (fillable form fields other than signature fields, the B-LTA signature level, verifying signatures, barcodes, editing existing PDF
+vertical text), at everything that is not printing HTML (fillable form fields other than signature fields, verifying signatures, barcodes, editing existing PDF
 files), and at running scripts, which only a browser does. It is young (first public release v0.1.0, November 2026), while Chromium is
 the reference engine and folio already has users.
 

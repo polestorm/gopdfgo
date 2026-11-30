@@ -82,6 +82,9 @@ type collector struct {
 	fetcher RevocationFetcher
 	done    map[string]bool
 	out     validationSet
+	// fresh: certyfikaty (Raw), dla których dane są najpierw pobierane, a dopiero potem brane z given;
+	// tak dla TSA znaczników dokumentu przy odnowieniu, bo dane z DSS pliku pochodzą sprzed znacznika
+	fresh map[string]bool
 }
 
 // collectValidation zbiera dane o ważności dla certyfikatu podpisującego i certyfikatu TSA wraz
@@ -141,20 +144,43 @@ func (c *collector) issuerOf(cert *x509.Certificate) *x509.Certificate {
 	return nil
 }
 
-// revocation znajduje dane o ważności certyfikatu: najpierw podane, potem pobrane.
+// revocation znajduje dane o ważności certyfikatu: najpierw podane, potem pobrane (dla c.fresh odwrotnie).
 func (c *collector) revocation(cert, issuer *x509.Certificate) error {
+	if c.fresh[string(cert.Raw)] && c.fetcher != nil {
+		err := c.fetched(cert, issuer)
+		if err == nil || errors.Is(err, ErrRevoked) || c.ctx.Err() != nil {
+			return err
+		}
+		if ok, gerr := c.fromGiven(cert, issuer); ok || gerr != nil {
+			return gerr
+		}
+		return err
+	}
+	if ok, err := c.fromGiven(cert, issuer); ok || err != nil {
+		return err
+	}
+	return c.fetched(cert, issuer)
+}
+
+// fromGiven szuka danych o ważności wśród podanych (c.given).
+func (c *collector) fromGiven(cert, issuer *x509.Certificate) (bool, error) {
 	for _, der := range c.given.OCSPResponses {
 		ok, err := c.useOCSP(der, cert, issuer)
 		if ok || err != nil {
-			return err
+			return ok, err
 		}
 	}
 	for _, der := range c.given.CRLs {
 		ok, err := c.useCRL(der, cert, issuer)
 		if ok || err != nil {
-			return err
+			return ok, err
 		}
 	}
+	return false, nil
+}
+
+// fetched pobiera dane o ważności przez c.fetcher (OCSP, potem CRL).
+func (c *collector) fetched(cert, issuer *x509.Certificate) error {
 	var failures []string
 	if c.fetcher != nil {
 		for _, url := range httpURLs(cert.OCSPServer) {

@@ -39,11 +39,13 @@ type testPKI struct {
 	root      testIdentity
 	signers   map[string]testIdentity // "rsa", "p256": wystawione przez root, z AIA OCSP i CRL DP
 	tsa       testIdentity            // extKeyUsage timeStamping (krytyczne), tylko CRL DP
+	tsa2      testIdentity            // drugi certyfikat TSA (odnowienie archiwalne), z AIA OCSP, ważny krócej
 	responder testIdentity            // upoważniony responder OCSP z id-pkix-ocsp-nocheck
 	server    *httptest.Server
 
 	mu         sync.Mutex
 	tsaMode    string
+	useTSA2    bool            // tokeny podpisuje tsa2
 	delegated  bool            // OCSP podpisuje responder zamiast urzędu
 	revoked    map[string]bool // numery seryjne unieważnione
 	requests   map[string]int  // liczba żądań: tsa, ocsp, crl
@@ -51,7 +53,7 @@ type testPKI struct {
 	lastTSTime time.Time
 }
 
-func newTestPKI(t *testing.T) *testPKI {
+func newTestPKI(t testing.TB) *testPKI {
 	t.Helper()
 	p := &testPKI{signers: map[string]testIdentity{}, revoked: map[string]bool{}, requests: map[string]int{}}
 	mux := http.NewServeMux()
@@ -98,6 +100,17 @@ func newTestPKI(t *testing.T) *testPKI {
 		// RFC 3161 § 2.3: extKeyUsage timeStamping jako jedyne i krytyczne
 		ExtraExtensions: []pkix.Extension{{Id: asn1.ObjectIdentifier{2, 5, 29, 37}, Critical: true, Value: ekuTimestamping}},
 	})
+	tsa2Key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.tsa2 = p.issue(t, &p.root, tsa2Key, &x509.Certificate{
+		Subject:         pkix.Name{CommonName: "gopdfgo test TSA 2", Organization: []string{"gopdfgo tests"}},
+		KeyUsage:        x509.KeyUsageDigitalSignature,
+		OCSPServer:      []string{p.server.URL + "/ocsp"},
+		ExtraExtensions: []pkix.Extension{{Id: asn1.ObjectIdentifier{2, 5, 29, 37}, Critical: true, Value: ekuTimestamping}},
+		NotAfter:        tsa2NotAfter,
+	})
 	responderKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -112,12 +125,14 @@ func newTestPKI(t *testing.T) *testPKI {
 }
 
 // issue wystawia certyfikat (parent == nil: samopodpisany).
-func (p *testPKI) issue(t *testing.T, parent *testIdentity, key crypto.Signer, template *x509.Certificate) testIdentity {
+func (p *testPKI) issue(t testing.TB, parent *testIdentity, key crypto.Signer, template *x509.Certificate) testIdentity {
 	t.Helper()
 	p.serial++
 	template.SerialNumber = big.NewInt(1000 + p.serial)
 	template.NotBefore = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	template.NotAfter = time.Date(2036, 1, 1, 0, 0, 0, 0, time.UTC)
+	if template.NotAfter.IsZero() {
+		template.NotAfter = time.Date(2036, 1, 1, 0, 0, 0, 0, time.UTC)
+	}
 	parentCert, parentKey := template, key
 	if parent != nil {
 		parentCert, parentKey = parent.cert, parent.key
@@ -131,6 +146,15 @@ func (p *testPKI) issue(t *testing.T, parent *testIdentity, key crypto.Signer, t
 		t.Fatal(err)
 	}
 	return testIdentity{key: key, cert: cert}
+}
+
+// tsa2NotAfter: koniec ważności drugiego certyfikatu TSA, wcześniejszy niż urzędu (ArchiveDeadline).
+var tsa2NotAfter = time.Date(2031, 6, 30, 0, 0, 0, 0, time.UTC)
+
+func (p *testPKI) setTSA2(on bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.useTSA2 = on
 }
 
 func (p *testPKI) setTSAMode(mode string) {
@@ -195,6 +219,10 @@ func (p *testPKI) serveTSA(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	p.requests["tsa"]++
 	mode := p.tsaMode
+	tsa := p.tsa
+	if p.useTSA2 {
+		tsa = p.tsa2
+	}
 	p.mu.Unlock()
 	body, _ := io.ReadAll(r.Body)
 	if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/timestamp-query" {
@@ -246,20 +274,20 @@ func (p *testPKI) serveTSA(w http.ResponseWriter, r *http.Request) {
 		derInteger(nonce),
 	)
 	digest := sha256.Sum256(tstInfo)
-	attrs := signedAttributesFor(oidTSTInfo, digest[:], p.tsa.cert)
-	sig := rsaSign(p.tsa.key, attrs)
+	attrs := signedAttributesFor(oidTSTInfo, digest[:], tsa.cert)
+	sig := rsaSign(tsa.key, attrs)
 	if mode == tsaBadSig {
 		sig[10] ^= 0xff
 	}
 	signerInfo := derSequence(
 		derInteger(big.NewInt(1)),
-		derSequence(p.tsa.cert.RawIssuer, derInteger(p.tsa.cert.SerialNumber)),
+		derSequence(tsa.cert.RawIssuer, derInteger(tsa.cert.SerialNumber)),
 		sha256Identifier,
 		append([]byte{0xa0}, attrs[1:]...),
 		derSequence(derOID(oidSHA256WithRSA), derNull),
 		derOctets(sig),
 	)
-	certs := [][]byte{p.tsa.cert.Raw}
+	certs := [][]byte{tsa.cert.Raw}
 	if mode == tsaHuge {
 		for range 8 {
 			certs = append(certs, p.root.cert.Raw)

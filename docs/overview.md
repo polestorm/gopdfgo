@@ -381,22 +381,26 @@ Out of scope by design:
   the profile's XSD or Schematron; the caller should do that. The output was checked with the Mustang
   validator 2.26.0 on our own MINIMUM-profile invoice (ADR 0034);
 - PNG or SVG output: the output is PDF only;
-- PDF forms; digital signatures up to the PAdES B-LT level (optional package `sign`, ADR 0050):
+- PDF forms; digital signatures up to the PAdES B-LTA level (optional package `sign`, ADR 0050, 0056):
   `sign.SignPDF` signs any unencrypted PDF with an invisible signature as an incremental update (CMS,
   SHA-256, RSA or ECDSA, `signing-certificate-v2`); B-T adds an RFC 3161 timestamp of the signature value
   from a TSA client given in the options, B-LT adds certificates, OCSP responses and CRLs in a DSS
   dictionary (ISO 32000-2 § 12.8.4.3) as a second incremental update, fetched through an explicit client
-  or passed in directly. Earlier signatures stay valid and veraPDF still accepts signed PDF/A-2b, PDF/A-3b,
+  or passed in directly, and B-LTA adds a document timestamp over the whole file (ETSI EN 319 142-1
+  § 5.4.3). `sign.AddDocumentTimestamp` renews the archive timestamp of a signed file, first adding the
+  validation data it lacks, and `sign.ArchiveDeadline` gives the date by which to do it. A certification
+  signature (`sign.Options.Certify`, `/DocMDP` levels 1–3) fixes which later changes are allowed, and signing
+  refuses changes that an existing `/DocMDP` or `/FieldMDP` forbids. Earlier signatures stay valid and veraPDF still accepts signed PDF/A-2b, PDF/A-3b,
   Factur-X and PDF/UA-1 files at every level. The EU DSS validator (6.5.1, public demo, test files only)
-  recognises the signatures as PAdES-BASELINE-B, -T and -LT; its only objection is that the test
+  recognises the signatures as PAdES-BASELINE-B, -T, -LT and -LTA and reports the certification level; its
+  only objection is that the test
   certificate authority is not on an EU trusted list. Signature fields can be placed in HTML (ADR 0051): an
   element with `data-pdf-signature="Name"` gets an empty signature field (`/FT /Sig` without a value) over
   its border box on its first page, with an empty appearance stream and, in tagged PDF, a `Form` structure
   element with an object reference (PDF/UA-1 § 7.18.4); `sign.Options.FieldName` signs into that field.
   The separate command `cmd/gopdfgo-sign` signs from the command line with a key from a PKCS#12 or PEM
-  file (package `sign/keyfile`, own code on the Go standard library). Not yet: document timestamps
-  (B-LTA), a signature appearance drawn by the signer, certification signatures (`/DocMDP`), encrypted
-  input; other form fields.
+  file (package `sign/keyfile`, own code on the Go standard library). Not yet: a signature appearance drawn
+  by the signer, encrypted input, verifying signatures; other form fields.
 
 Experimental features that browsers do not generally support yet: `grid-lanes` (masonry),
 `column-height`, `flex-wrap: balance`.

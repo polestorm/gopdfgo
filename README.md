@@ -73,7 +73,7 @@ with its own layout engine and an HTML converter.
 | PDF/A | 2b, 2a, 3b, 3a 🥇 | no | yes |
 | Tagged PDF, PDF/UA | PDF/UA-1, checked with veraPDF 🥇 | tagged | tagged |
 | Factur-X / ZUGFeRD | yes, checked with Mustang 🥇 | no | yes |
-| PAdES signatures | B-B, B-T, B-LT; fields placed in HTML (optional package) | no | B-B to B-LTA 🥇 |
+| PAdES signatures | B-B to B-LTA with archive renewal, certification (`/DocMDP`); fields placed in HTML (optional package) 🥇 | no | B-B to B-LTA 🥇 |
 | HTML form elements (`<input>`, `<select>`, `<textarea>`) | printed as they look | printed as they look | printed as they look |
 | Fillable PDF form fields | signature fields placed in HTML | no | created from Go code at given coordinates; filling existing PDF forms 🥇 |
 | Barcodes, editing PDF files | no | no | yes 🥇 |

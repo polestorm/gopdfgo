@@ -27,6 +27,25 @@
 //   - LevelBLT: like LevelBT, plus a second incremental update with the DSS dictionary
 //     (ISO 32000-2 § 12.8.4.3): certificates, OCSP responses and CRLs for the signing
 //     certificate, the TSA certificate and their issuers, with the signature's /VRI entry.
+//   - LevelBLTA: like LevelBLT, plus a third update with a document timestamp (/Type /DocTimeStamp,
+//     /SubFilter /ETSI.RFC3161) from Options.TSA over the whole file, the DSS included.
+//
+// Long-term archiving (PAdES B-LTA, ETSI EN 319 142-1 § 6.3). AddDocumentTimestamp adds a document timestamp
+// to an already signed file. It first adds, in a DSS update, the validation data of every signature,
+// signature timestamp and earlier document timestamp that the file does not have yet. It turns B-LT
+// signatures into B-LTA, and renews the archive timestamp. ArchiveDeadline gives the date before which
+// the next one should be added: the earliest expiry in the certificate chain of the last timestamp's TSA.
+// The library has no clock or scheduler; the application keeps the date and calls AddDocumentTimestamp in time:
+//
+//	deadline, err := sign.ArchiveDeadline(archived)
+//	// … some time before deadline:
+//	renewed, err := sign.AddDocumentTimestamp(ctx, archived, sign.ArchiveOptions{
+//		TSA:        sign.TSAClient{URL: "https://tsa.example/rfc3161", HTTPClient: client},
+//		Revocation: sign.RevocationClient{HTTPClient: client},
+//	})
+//
+// AddValidationData adds only the DSS update, e.g. to extend existing B-T signatures to B-LT. Both read
+// the certificates of the existing signatures and tokens but do not verify those signatures.
 //
 // The package connects to the network only through clients passed explicitly: Options.TSA (TimestampAuthority,
 // e.g. a TSAClient with an address and an *http.Client) and Options.Revocation (RevocationFetcher, e.g.
@@ -109,4 +128,6 @@
 // At level B-LT the last update of the file (DSS) lies outside the signature's /ByteRange, as
 // ISO 32000-2 § 12.8.4.3 provides; PAdES validators treat it as permitted, while pdfsig (Poppler)
 // shows "Not total document signed" next to the signature.
+// pdfsig 26.10 does not know /SubFilter /ETSI.RFC3161 and lists document timestamps as "Signature Type:
+// unknown"; the EU DSS validator recognises them (PAdES-BASELINE-LTA).
 package sign

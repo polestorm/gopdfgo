@@ -230,6 +230,11 @@ func TestSignCommandErrors(t *testing.T) {
 		{[]string{"-in", f.pdf, "-out", out, "-key", f.key}, true, nil},
 		{append(base, "-field", "Brak"), false, sign.ErrUnknownField},
 		{append(base, "-certify", "4"), true, nil},
+		{append(base, "-level", "B-LTA"), true, nil},
+		{[]string{"-in", f.pdf, "-out", out, "-timestamp-only"}, true, nil},
+		{[]string{"-in", f.pdf, "-out", out, "-timestamp-only", "-tsa", "http://127.0.0.1:1", "-key", f.key}, true, nil},
+		{[]string{"-deadline", "-in", f.pdf, "-out", out}, true, nil},
+		{[]string{"-deadline", "-in", f.pdf}, false, sign.ErrNoTimestamp},
 		{[]string{"-in", f.pdf, "-out", out, "-key", f.key, "-cert", f.chain}, false, keyfile.ErrNoCertificate},
 	}
 	for i, c := range cases {
@@ -253,5 +258,10 @@ func TestSignCommandErrors(t *testing.T) {
 	err := run(append(base, "-level", "B-T", "-tsa", server.URL), os.Getenv, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "503") || requests.Load() != 1 {
 		t.Errorf("B-T z TSA odmawiającym: %v, żądań %d", err, requests.Load())
+	}
+	// -timestamp-only łączy się tylko z -tsa; plik bez podpisów dostaje sam znacznik, tu odrzucony
+	err = run([]string{"-in", f.pdf, "-out", out, "-timestamp-only", "-tsa", server.URL}, os.Getenv, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "503") || requests.Load() != 2 {
+		t.Errorf("-timestamp-only z TSA odmawiającym: %v, żądań %d", err, requests.Load())
 	}
 }

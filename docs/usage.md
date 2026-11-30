@@ -102,8 +102,13 @@ signed, err := sign.SignPDF(ctx, result.PDF, sign.Options{
 
 - `SignPDF` signs any unencrypted PDF, from gopdfgo or not, as an incremental update: earlier signatures stay
   valid, and PDF/A and PDF/UA conformance is kept.
-- Levels: PAdES B-B (default, no network), B-T (RFC 3161 timestamp of the signature value) and B-LT
-  (certificates, OCSP responses and CRLs in a DSS dictionary). The network is used only through the TSA and
+- Levels: PAdES B-B (default, no network), B-T (RFC 3161 timestamp of the signature value), B-LT
+  (certificates, OCSP responses and CRLs in a DSS dictionary) and B-LTA (a document timestamp over the whole
+  file).
+- Long-term archiving: `sign.AddDocumentTimestamp` (or `gopdfgo-sign -timestamp-only`) adds the missing
+  validation data and a new document timestamp to an already signed file, which renews the archive
+  timestamp; `sign.ArchiveDeadline` (`gopdfgo-sign -deadline`) gives the date before which to do it.
+  `sign.AddValidationData` extends existing signatures to B-LT. The network is used only through the TSA and
   revocation clients passed in `sign.Options`; validation data can also be passed directly, for offline signing.
 - The key is a `crypto.Signer` (or `sign.ContextSigner`, which can be cancelled), so a remote signing service
   can sign too.
@@ -116,8 +121,8 @@ signed, err := sign.SignPDF(ctx, result.PDF, sign.Options{
   controlled copies. Signing respects the restrictions of a certified file and `/FieldMDP` locks of earlier
   signatures, and gives an error instead of writing a signature that would break them.
 - Checked with `pdfsig`, `openssl cms`, `openssl ts`, veraPDF and the EU DSS validator, which recognises the
-  test signatures as PAdES-BASELINE-B, -T and -LT (its only objection is the untrusted test certificate).
-- Not yet: document timestamps (B-LTA), signing encrypted files, verifying signatures.
+  test signatures as PAdES-BASELINE-B, -T, -LT and -LTA (its only objection is the untrusted test certificate).
+- Not yet: signing encrypted files, verifying signatures.
 
 ## Command line
 
@@ -140,7 +145,12 @@ gopdfgo-sign -in invoice.pdf -out signed.pdf -p12 signer.p12 -password-file p12-
 The key comes from a PKCS#12 file (password from an environment variable or a file, never from the command
 line) or from unencrypted PEM files. PKCS#12 files from OpenSSL 3 (AES-256, SHA-256 MAC) and older files with
 3DES and a SHA-1 MAC are read; RC2-encrypted files give an error with the `openssl` command that converts them.
-B-T and B-LT need `-tsa`, the only way the command connects to the network.
+B-T, B-LT and B-LTA need `-tsa`, the only way the command connects to the network. For archiving:
+
+```
+gopdfgo-sign -timestamp-only -in signed.pdf -out archived.pdf -tsa https://tsa.example/rfc3161
+gopdfgo-sign -deadline -in archived.pdf     # prints the date of the next renewal
+```
 
 ## What is supported
 
