@@ -144,9 +144,38 @@ Sprawdzenie:
   certyfikacji.
 - veraPDF 1.30.4: zgodne PDF/A-2b po certyfikacji z P=1 i P=3 oraz po P=1 z B-LT, a także PDF/A-2a i PDF/UA-1
   po P=2 i po dwóch podpisach przy P=2 i P=3.
-- EU DSS: jeszcze nie. Wysłanie plików testowych czeka na zgodę użytkownika, ADR 0050 pkt 7.
+- EU DSS: wyniki w sekcji niżej.
+
+## Walidacja EU DSS, runda A (2026-11-30)
+
+Za zgodą użytkownika z 2026-11-30 pięć plików testowych z treścią testową i kluczami testowego urzędu
+z `sign/pki_test.go` wysłano do tej samej usługi co 2026-11-23: wersja demonstracyjna, REST
+`validateSignature`, polityka „QES AES/QC AES TL based”. Raporty leżą poza gitem w `bench/dss/`.
+
+| Plik | Format | `DocMDP` w raporcie | Ostrzeżenia poza łańcuchem testowym |
+|---|---|---|---|
+| PDF/A-2b, P=1 | PAdES-BASELINE-B | NO_CHANGE_PERMITTED | brak |
+| PDF/A-2b, P=1 i B-LT | PAdES-BASELINE-LT | NO_CHANGE_PERMITTED | brak; DSS po certyfikacji nie jest zmianą zabronioną |
+| zwykły PDF, P=2, drugi podpis w polu z HTML | PAdES-BASELINE-B ×2 | MINIMAL_CHANGES_PERMITTED | brak |
+| PDF/A-2b, P=2, drugi podpis w polu z HTML | PAdES-BASELINE-B ×2 | MINIMAL_CHANGES_PERMITTED | brak |
+| PDF/A-2a + PDF/UA-1, P=2, drugi podpis w polu z HTML | PAdES-BASELINE-B ×2 | MINIMAL_CHANGES_PERMITTED | `BBB_FC_ISVADMDPD` i `BBB_FC_DSCNUOM` |
+
+Wynik każdego podpisu to INDETERMINATE / NO_CERTIFICATE_CHAIN_FOUND, tak samo jak 2026-11-23, bo urząd
+testowy jest spoza list zaufania UE. Poza tym zostają tylko ostrzeżenia znane z B-LT 2026-11-23:
+`BSV_IXCVRC` i `QUAL_IS_ADES`.
+
+Wyjątek: PDF z tagami. Drugi podpis zmienia jedynie obiekt pola, czyli dopisuje `/V`. W gopdfgo pole
+i widżet to jeden obiekt (ADR 0051), a element `Form` drzewa struktury wskazuje go przez `OBJR`. EU DSS
+dochodzi do tego obiektu trzema ścieżkami. Dwie, przez `/Annots` strony i przez `/AcroForm /Fields`,
+uznaje za wypełnienie pola. Trzecią, przez `/StructTreeRoot`, uznaje za zmianę nieokreśloną
+(„undefined object modifications”), a stąd za zmianę zabronioną przez `/DocMDP`. Ten sam podpis w pliku bez
+tagów nie dostaje ostrzeżenia. Według ISO 32000-1 § 12.8.2.2 (P=2) zmiana jest dozwolona, więc to ocena
+heurystyki walidatora, a nie błąd w pliku. Usunąć ją można w rdzeniu: pole jako osobny obiekt rodzica,
+a widżet jako jego dziecko w `/Kids`. Wtedy `OBJR` wskazuje widżet, a podpis zmienia tylko rodzica. To zmiana
+pliku wynikowego gopdfgo i czeka na decyzję.
 
 ## Do decyzji użytkownika
 
-- Zgoda na wysłanie plików testowych do EU DSS, jak 2026-11-23: dla rundy A (rozpoznanie podpisu
-  certyfikującego) i dla rundy B (PAdES-BASELINE-LTA).
+- Rozdzielenie pola i widżetu dla pól podpisu z HTML w plikach z tagami, żeby drugi podpis przy P=2 i 3 nie
+  dawał ostrzeżenia EU DSS (sekcja wyżej).
+- Zgoda na EU DSS dla rundy B (PAdES-BASELINE-LTA): udzielona 2026-11-30 razem z rundą A.
