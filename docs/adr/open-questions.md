@@ -242,4 +242,6 @@ własnych znaków Unicode, więc potrzebny jest nowy wynik `gomathgo`: lista zna
 w czcionce, znak Unicode albo brak, pozycja, rozmiar) i kresek, a po stronie `gopdfgo` druga postać
 `Options.Math` i osadzenie czcionki STIX Two Math jak czcionek tekstu. To zgłoszenie do `gomathgo` (tamtego
 repozytorium nie zmieniamy z tej sesji). `/ActualText` z ADR 0059 zostaje także wtedy, bo kopia samych
-znaków wzoru jest rozsypana (ułamki, indeksy).
+znaków wzoru jest rozsypana (ułamki, indeksy). Ta sama lista pozycji pozwoliłaby też ustawić niewidoczną warstwę
+tekstu z ADR 0059 według położenia znaków zamiast po równo na szerokości wzoru: dziś zaznaczenie zaczęte
+myszą na dużym znaku (np. `∑`) może ominąć jego niewidoczny odpowiednik (Firefox, 2026-12-01).
