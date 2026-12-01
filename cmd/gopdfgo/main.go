@@ -238,7 +238,7 @@ func run(in, out, fontDir, root, userCSS string, generic map[string][]string, ma
 		MarginsEscapeHeightLimits: marginsEscape, MonospaceFontSize: monospaceSize, ExactLengths: exactLengths, MaxShrink: maxShrink,
 		Conformance: conformance, Continuous: continuousMode, Uncompressed: uncompressedMode, Hyphenation: hyphenation,
 		Attachments: attachments, Tagged: taggedMode, Accessibility: accessibility, FacturX: invoice,
-		SystemFonts: systemFontsMode})
+		SystemFonts: systemFontsMode, Math: mathFunc})
 	if err != nil {
 		return err
 	}

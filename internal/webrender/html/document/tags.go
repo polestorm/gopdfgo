@@ -201,6 +201,11 @@ func (ctx drawContext) markReplaced(box *bo.BoxFields) {
 			return
 		}
 	}
+	// gopdfgo: <svg> złożonego wzoru (htmlpdf, ADR 0057) należy do znacznika Formula elementu <math>
+	if node.Namespace == "svg" && node.Parent != nil && node.Parent.Namespace == "math" && node.Parent.DataAtom == atom.Math {
+		ctx.markElement(node.Parent)
+		return
+	}
 	if structureType(node) == "Figure" && figureAlt(node) == "" && !ctx.tags.warned[node] {
 		ctx.tags.warned[node] = true
 		logger.WarningLogger.Printf("Tagged PDF: image without alternative text (alt, aria-label or title): <%s%s>\n", node.Data, describe(node))
@@ -426,6 +431,38 @@ func alternativeText(node *html.Node) string {
 		return strings.TrimSpace(title)
 	}
 	return ""
+}
+
+// formulaAlt: tekst alternatywny wzoru, wymagany przez ISO 14289-1 § 7.7: aria-label, atrybut alttext
+// (MathML 3 § 2.2.1; htmlpdf wpisuje tam tekst wzoru, którego treść zastąpił SVG), a bez nich tekst wzoru.
+func formulaAlt(node *html.Node) string {
+	for _, key := range []string{"aria-label", "alttext"} {
+		if v, _ := attribute(node, key); strings.TrimSpace(v) != "" {
+			return strings.Join(strings.Fields(v), " ")
+		}
+	}
+	return FormulaText(node)
+}
+
+// FormulaText (gopdfgo) zwraca tekst elementu MathML bez adnotacji (<annotation>, <annotation-xml>):
+// znaki elementów leksykalnych w kolejności dokumentu, ze zwiniętymi białymi znakami.
+func FormulaText(node *html.Node) string {
+	var b strings.Builder
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.TextNode {
+			b.WriteString(n.Data)
+			b.WriteByte(' ')
+		}
+		if n.Type == html.ElementNode && n.Namespace == "math" && (n.Data == "annotation" || n.Data == "annotation-xml") {
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(node)
+	return strings.Join(strings.Fields(b.String()), " ")
 }
 
 func textContent(node *html.Node) string {
@@ -738,6 +775,8 @@ func (t *tagger) structureTree(root *html.Node) (*backend.StructureNode, string)
 				switch kind {
 				case "Figure":
 					n.Alt = figureAlt(child)
+				case "Formula":
+					n.Alt = formulaAlt(child)
 				case "L":
 					n.ListNumbering = t.listNumbering[child]
 				case "LI":

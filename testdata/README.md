@@ -13,6 +13,7 @@ Pochodzenie i licencje obcych plików: `docs/provenance.md`.
 | `facturx/` | własna faktura CII w profilu Factur-X MINIMUM z danymi nagłówka `documents/20-invoice.html` (dane fikcyjne) | 1 | `tests/facturx18_test.go` (ADR 0034) |
 | `fonts/` | Noto Sans (4 odmiany), Noto Sans Mono, Noto Serif | 6 | używane przez `documents/` |
 | `fonts/features/` | Source Sans 3 Regular (Adobe, SIL OFL 1.1), kopia z `samples/weasyprint/invoice/` | 1 | tylko `TestFontFeatureValues`: font z cechami `salt`, `ss01`–`ss06`, `cv01`–`cv05`; CLI wczytuje go razem z innymi podkatalogami pierwszego poziomu |
+| `math/` | strona ze wzorami MathML w wierszu i wystawionymi (`formulas.html`) i czcionka STIX Two Math, którą `gomathgo` składa wzory (SIL OFL 1.1) | 1 | `tests/math25_test.go`, porównanie z Chrome i folio w ADR 0057 |
 | `fonts/csstest/` | fonty CSSTest z WPT (`fonts/CSSTest`, przerobiony Gentium Basic, SIL OFL 1.1), kopia bez zmian | 53 | testy W3C, które zakładają fonty CSSTest zainstalowane w systemie (`font-family-name-*`; ADR 0018) |
 
 Rozmiar: 15 MB, 833 pliki (pomiar `du -sh`, `find -type f`, 2026-11-12).

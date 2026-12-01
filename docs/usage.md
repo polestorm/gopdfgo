@@ -124,6 +124,42 @@ signed, err := sign.SignPDF(ctx, result.PDF, sign.Options{
   test signatures as PAdES-BASELINE-B, -T, -LT and -LTA (its only objection is the untrusted test certificate).
 - Not yet: signing encrypted files, verifying signatures.
 
+## Math formulas
+
+gopdfgo does not lay out MathML itself. `Options.Math` receives every `<math>` element of the document and
+returns SVG, which is drawn in place of the element's content (ADR 0057). [gomathgo](https://github.com/polestorm/gomathgo)
+typesets MathML Core as such SVG, in pure Go:
+
+```go
+import (
+	"github.com/polestorm/gomathgo/fonts/stixtwo"
+	"github.com/polestorm/gomathgo/mathsvg"
+)
+
+font, err := mathsvg.ParseFont(stixtwo.Data()) // once; safe for concurrent use
+opts.Math = func(m htmlpdf.Math) ([]byte, error) {
+	img, err := mathsvg.FromMathML(m.MathML, font)
+	if err != nil {
+		return nil, err
+	}
+	return img.SVG, nil
+}
+```
+
+An inline formula stands on the baseline of the text, and a displayed one (`display="block"`) stands centred
+on a line of its own. Both take the font size and the colour of the place where the `<math>` element stands.
+The element stays in the document, so style rules for `math` still apply. In a tagged PDF it is a `Formula`
+whose alternative text is `aria-label`, `alttext` or the text of the formula.
+
+A formula the function rejects keeps its text and gives a warning: `MathML formula 3 ("x + y") shown as
+text: …`. Rendering does not fail, because foreign MathML often contains constructs that gomathgo does not
+lay out, such as `menclose`. To fail instead, record the errors in the function and check them after
+`Render`. Without `Options.Math`, formulas are shown as the text of their elements. The formula in the PDF is
+drawn as paths, so its text cannot be selected or searched.
+
+The `gopdfgo` command does this by default. `go build -tags nomath ./cmd/gopdfgo` leaves the adapter out:
+the program is 1.3 MB smaller and formulas are shown as text.
+
 ## Command line
 
 ```
@@ -172,6 +208,8 @@ gopdfgo-sign -deadline -in archived.pdf     # prints the date of the next renewa
   gradients, clipping, drop shadow and blur filters as vectors; an SVG file used many times is written into the
   PDF once.
 - PNG, JPEG and GIF images; documents embedded with `iframe`, `object` and `embed`.
+- MathML formulas, typeset as SVG by a function you supply (`Options.Math`; the `gopdfgo` command uses
+  gomathgo).
 - PDF output: font subsets, internal and external links, bookmarks from headings, PDF/A, tagged PDF, PDF/UA-1,
   attachments, Factur-X.
 

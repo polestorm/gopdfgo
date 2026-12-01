@@ -344,6 +344,25 @@ engines get the same Noto fonts through `@font-face`; Chrome 157.
 Where the specifications leave a choice, gopdfgo follows Chromium; each such case is recorded in
 `docs/adr/`. `Options.ExactLengths` turns off the pixel and 1/64 px rounding that imitates Chromium (ADR 0013).
 
+## MathML formulas
+
+Formulas written in MathML are typeset by a function the caller supplies in `Options.Math` (ADR 0057). The
+function receives each `<math>` element as XML and returns SVG. The engine draws the SVG in place of the
+element's content: inline on the baseline, or centred on a line of its own for `display="block"`, in the font
+size and colour of the surrounding text. The `gopdfgo` command uses [gomathgo](https://github.com/polestorm/gomathgo)
+for this. The build tag `nomath` removes it, which makes the program 1.3 MB smaller (16.41 against 15.09 MB with
+`-ldflags "-s -w"`, darwin/arm64, 2026-12-01).
+
+A test page with inline formulas at 9, 12 and 20 pt, three colours and three displayed formulas
+(`testdata/math/formulas.html`) prints like Chrome 158. Positions of formulas and lines agree to a pixel
+at 110 dpi, with two differences:
+- Chrome breaks a line between a formula and the comma after it, which UAX #14 does not allow;
+- Chrome leaves some space after a cube root.
+
+folio prints the text of the MathML elements instead, and a displayed sum or matrix comes out as a column
+of single characters. A formula the function rejects is shown as text, with a warning. In a tagged PDF every
+formula is a `Formula` with alternative text, as PDF/UA requires.
+
 ## Not supported in this version
 
 System fonts are a build option, not part of the default binary (ADR 0039). Built with

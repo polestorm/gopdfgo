@@ -69,6 +69,7 @@ with its own layout engine and an HTML converter.
 | Line breaking by the Unicode rules (UAX #14) | yes 🥇 | yes 🥇 | at spaces and between CJK characters |
 | W3C reftests passed (CSS, print, SVG)[^wpt] | 9484 of 10962, 310 of 340, 194 of 235 🥇 | reference | not published |
 | SVG | yes | yes 🥇 | basic shapes |
+| MathML formulas[^math] | yes, as SVG drawn from [gomathgo](https://github.com/polestorm/gomathgo) 🥇 | yes, as text 🥇 | no, the text of the elements |
 | Right-to-left and vertical text | no | yes 🥇 | right-to-left |
 | PDF/A | 2b, 2a, 3b, 3a 🥇 | no | yes |
 | Tagged PDF, PDF/UA | PDF/UA-1, checked with veraPDF 🥇 | tagged | tagged |
@@ -108,6 +109,11 @@ with its own layout engine and an HTML converter.
     and diagram pages, random documents); positions of words compared with Chromium's PDF. Chromium is the
     reference because documents are usually designed in a browser; where it departs from the specification,
     gopdfgo follows the specification.
+[^math]: The page [`testdata/math/formulas.html`](testdata/math/formulas.html) printed by the three programs on
+    2026-12-01 (ADR 0057; commands in [docs/benchmarks.md](docs/benchmarks.md#mathml-formulas)). gopdfgo takes a
+    function that turns `<math>` into SVG (`Options.Math`); the `gopdfgo` command uses gomathgo, and the build
+    tag `nomath` leaves it out. In gopdfgo's PDF a formula is drawn as paths, so its text cannot be selected;
+    a tagged PDF gives it alternative text.
 [^pop]: Stars and forks on 2026-11-24.
 
 ## Examples

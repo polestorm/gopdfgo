@@ -84,6 +84,7 @@ fonts passed as `data:` URLs found Chromium's invoices 17–26% smaller (`docs/c
 | Footnotes (`float: footnote`) | ✗ | ✗ (not documented) | ✓ |
 | `widows` / `orphans` as the specification defines them | ◐ | ✓ | ✓ |
 | SVG | ✓ | ◐ (basic shapes; text, clipping and filters limited) | ✓ (194 of 235 runnable W3C SVG reftests, 191 exact) |
+| MathML formulas | ✓ MathML Core, as text in the PDF | ✗ (the text of the elements, one after another) | ✓ typeset as SVG by a caller's function (`Options.Math`; gomathgo in the `gopdfgo` command), alternative text in tagged PDF; a rejected formula stays text with a warning. Same layout as Chrome on `testdata/math/formulas.html` (ADR 0057) |
 | Right-to-left and bidirectional text | ✓ | ✓ | ✗ |
 | Vertical writing | ✓ | ✗ (not documented) | ✗ |
 | Hyphenation | ✓ (system dictionaries) | ◐ English | ✓ 24 languages built in |

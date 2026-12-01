@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Formulas in running text and on their own lines</title>
+<!-- ADR 0057: MathML laid out by the function in htmlpdf.Options.Math (gomathgo in the command gopdfgo),
+     compared with Chrome, which lays out MathML Core itself. Both use STIX Two Math, the font of gomathgo. -->
+<style>
+@page { size: A4; margin: 15mm; }
+@font-face { font-family: "Noto Sans"; src: url("../fonts/NotoSans-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Noto Sans"; src: url("../fonts/NotoSans-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "STIX Two Math"; src: url("STIXTwoMath-Regular.otf") format("opentype"); }
+html { font-family: "Noto Sans", sans-serif; font-size: 12pt; line-height: 1.5; color: #1a1a1a; }
+body { margin: 0; }
+math { font-family: "STIX Two Math", math; }
+h2 { font-size: 13pt; margin: 14pt 0 4pt; }
+p { margin: 0 0 6pt; }
+.small { font-size: 9pt; }
+.large { font-size: 20pt; }
+.blue { color: #1f4fbf; }
+.green { color: #1a7f37; }
+.narrow { width: 62mm; border-left: 1px solid #999; padding-left: 4px; }
+.tight { line-height: 1; }
+</style>
+</head>
+<body>
+<h1 style="font-size:16pt;margin:0">Formulas</h1>
+<h2>Inline formulas at three sizes</h2>
+<p class="small">At 9 pt: the circle <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup><mo>=</mo><msup><mi>r</mi><mn>2</mn></msup></math>, the index <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>α</mi><mi>i</mi></msub></math> and the fraction <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mi>c</mi></mfrac></math> stand on the baseline.</p>
+<p>At 12 pt: the circle <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup><mo>=</mo><msup><mi>r</mi><mn>2</mn></msup></math>, the index <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>α</mi><mi>i</mi></msub></math> and the fraction <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mi>c</mi></mfrac></math> stand on the baseline.</p>
+<p class="large">At 20 pt: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mroot><mi>x</mi><mn>3</mn></mroot></math>.</p>
+
+<h2>Colour</h2>
+<p class="blue">A blue paragraph: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></math>, with a green span <span class="green">around <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>α</mi><mi>i</mi></msub></math></span>, and a colour set in the formula: <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mstyle mathcolor="#ff0000"><mi>x</mi></mstyle><mo>+</mo><mi>y</mi></math>.</p>
+
+<h2>Displayed formulas</h2>
+<p>The Gaussian integral
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msubsup><mo>∫</mo><mn>0</mn><mi>∞</mi></msubsup><msup><mi>e</mi><mrow><mo lspace="0" rspace="0">−</mo><msup><mi>x</mi><mn>2</mn></msup></mrow></msup><mspace width="0.1667em"/><mi>d</mi><mi>x</mi><mo>=</mo><mfrac><msqrt><mi>π</mi></msqrt><mn>2</mn></mfrac></math>
+and the sum of the first <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mi>n</mi></math> integers:</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>k</mi><mo>=</mo><mfrac><mrow><mi>n</mi><mo stretchy="false">(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><mn>2</mn></mfrac></math>
+<p class="blue">The inverse of a matrix, in blue:</p>
+<div class="blue"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msup><mrow><mo form="prefix">(</mo><mtable><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mi>d</mi></mtd></mtr></mtable><mo form="postfix">)</mo></mrow><mrow><mo lspace="0" rspace="0">−</mo><mn>1</mn></mrow></msup><mo>=</mo><mfrac><mn>1</mn><mrow><mi>a</mi><mi>d</mi><mo>−</mo><mi>b</mi><mi>c</mi></mrow></mfrac><mrow><mo form="prefix">(</mo><mtable><mtr><mtd><mi>d</mi></mtd><mtd><mo lspace="0" rspace="0">−</mo><mi>b</mi></mtd></mtr><mtr><mtd><mo lspace="0" rspace="0">−</mo><mi>c</mi></mtd><mtd><mi>a</mi></mtd></mtr></mtable><mo form="postfix">)</mo></mrow></math></div>
+
+<h2>Line breaking around formulas</h2>
+<p class="narrow">Lines break between words around <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup><mo>=</mo><msup><mi>r</mi><mn>2</mn></msup></math> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math>, but a formula is never split, and the comma after <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><msub><mi>α</mi><mi>i</mi></msub></math>, stays with it.</p>
+<p class="tight">With line-height 1, a fraction <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mi>c</mi></mfrac></math> makes its line taller, and the next line keeps its usual distance from the one below.</p>
+</body>
+</html>

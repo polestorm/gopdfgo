@@ -96,6 +96,31 @@ Web Platform Tests are checked out at the commit in `testdata/wpt/UPSTREAM` by `
 Passing follows ADR 0003: exactly equal rasters, or equal except for one-pixel anti-aliased edges; both
 counts are given.
 
+## MathML formulas
+
+The README row on MathML formulas compares what the three programs print for one page,
+[`testdata/math/formulas.html`](../testdata/math/formulas.html), and the comparison is visual. The page has:
+- inline formulas at 9, 12 and 20 pt;
+- three colours, including one set inside a formula;
+- three displayed formulas: an integral, a sum with limits, an inverse matrix;
+- a narrow column for line breaking;
+- a paragraph with `line-height: 1`.
+
+The formulas are MathML written by gomathgo's `formula.MathML`. The text uses Noto Sans, and formulas use STIX
+Two Math, loaded with `@font-face` so that Chromium lays out MathML with the same font that gomathgo typesets
+with. `sh tools/bench/math.sh <dir>` prints the page with each program and rasterizes it at 110 dpi with
+`pdftoppm`. It records versions, commands and SHA-256 in `math.json`. Read the PNG files side by side.
+
+Things to check:
+- where formulas stand relative to the baseline;
+- size and colour;
+- displayed formulas centred on their own lines;
+- line spacing;
+- line breaks.
+
+The pixel-exact part, the formula drawn like the same SVG placed in HTML, is the test
+`TestMathReplacedLikeInlineSVG` in `tests/math25_test.go`.
+
 ## Recorded runs
 
 ### 2026-11-26, commit `c228df4`

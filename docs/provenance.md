@@ -3098,6 +3098,18 @@ zależnością modułu):
   drugi podpis po certyfikacji P=2 w PDF z tagami za zmianę zabronioną przez `/DocMDP`. Rdzeń nie tworzy
   innych pól formularza, więc pliki bez pól podpisu się nie zmieniają. Sprawdzone 2026-11-30 binarkami
   sprzed zmiany i po niej: 40 dokumentów `testdata/documents` i `testdata/comparison` ma identyczne bajty.
+- 2026-12-01, ADR 0057: wzory MathML. Zmienione pliki:
+  - `webrender/html/tree/html5_ua.css`: reguły arkusza UA z MathML Core (dodatek A) dla `math` (`direction`,
+    `text-indent`, `letter-spacing`, `word-spacing`, `font-style`, `font-weight`, `text-transform`) oraz
+    `math[display="block" i] { display: block; text-align: center }` (§ 3.1.1). Źródło nie miało dla `math`
+    żadnych reguł, więc wzór wystawiony stał w wierszu;
+  - `webrender/html/document/tags.go`:
+    - `Formula` dostaje `/Alt` (`formulaAlt`: `aria-label`, `alttext`, tekst wzoru bez adnotacji, czyli nowa
+      funkcja `FormulaText`), bo ISO 14289-1 § 7.7 go wymaga;
+    - `markReplaced`: `<svg>` będący dzieckiem `<math>` (wynik `htmlpdf.Options.Math`) należy do `Formula`
+      elementu, a nie jest osobnym `Figure`.
+
+  W korpusie poza `testdata/math` nie ma `<math>`, więc pozostałe wyniki się nie zmieniają.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 
@@ -3117,6 +3129,7 @@ Z `go.mod`, licencje z plików `LICENSE` w pamięci modułów (sprawdzone 2026-1
 | `github.com/hhrutter/lzw` | BSD-3-Clause (The Go Authors) | pośrednie przez `benoitkugler/pdf` |
 | `github.com/benoitkugler/textlayout` | MIT | tylko w testach (`html/layout/layout_fonts_test.go`) |
 | `golang.org/x/{image,net,text}` | BSD-3-Clause | obrazy, parser HTML, kodowania |
+| `github.com/polestorm/gomathgo` | Apache-2.0; czcionka STIX Two Math w pakiecie `fonts/stixtwo`: OFL-1.1 | tylko polecenie `gopdfgo` (adapter wzorów, bez znacznika `nomath`) i testy; od 2026-12-01, ADR 0057 |
 
 ## Stan testów (2026-11-12, macOS arm64, go1.26.6, Ghostscript 10.08.0)
 

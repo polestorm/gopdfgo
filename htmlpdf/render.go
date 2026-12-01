@@ -184,6 +184,17 @@ type Options struct {
 	// and PDFA2a make Render fail with ErrInvalidFacturX. XML that is not a CII invoice also makes Render fail
 	// with that error; a profile that disagrees with the specification identifier in the XML gives a warning.
 	FacturX *FacturX
+	// Math typesets MathML formulas (ADR 0057). The engine does not lay out MathML itself: without
+	// a function a <math> element is shown as the text of its elements. The function receives each <math>
+	// element of the document and returns SVG, which replaces the content of the element: an inline formula
+	// stands on the baseline of the text, a displayed one (display="block") on a line of its own, centred;
+	// both take the font size and the colour of the place where the element stands. The element itself stays,
+	// so style rules for math apply, and in a tagged PDF it is a Formula whose alternative text is
+	// aria-label, alttext or the text of the formula. A formula the function rejects keeps its text and
+	// gives a warning; a caller who wants rendering to fail instead can record the errors in the function
+	// and check them after Render. Render calls the function from a single goroutine, once per formula.
+	// The command gopdfgo uses package mathsvg of github.com/polestorm/gomathgo here.
+	Math MathFunc
 	// FontCache keeps parsed fonts (from Fonts and from @font-face rules) for subsequent Render calls
 	// (ADR 0045); nil means that fonts are parsed on every call. The output is the same.
 	FontCache *FontCache
@@ -349,6 +360,9 @@ func render(html []byte, opts Options) (result Result, err error) {
 	parsed, err := tree.NewHTML(utils.InputString(htmlinput.ExpandSelfClosing(htmlinput.DecodeByteOrderMark(html))), opts.BaseURL, fetch, "print")
 	if err != nil {
 		return Result{}, fmt.Errorf("gopdfgo: %w", err)
+	}
+	if opts.Math != nil {
+		typesetMath((*htmlNode)(parsed.Root), opts.Math)
 	}
 	parsed.Behavior = tree.Behavior{MarginsEscapeHeightLimits: opts.MarginsEscapeHeightLimits,
 		MonospaceFontSize: opts.MonospaceFontSize, ExactLengths: opts.ExactLengths, MaxShrink: maxShrink(opts.MaxShrink), Continuous: opts.Continuous}
