@@ -118,5 +118,9 @@ Wynik na `testdata/math/formulas.html` (19 wzorów):
   (+15%), z tagami 20 008 B → 21 065 B (+5%);
 - dokumenty bez złożonych wzorów nie przechodzą przez nowy kod.
 
-Niesprawdzone: Acrobat Reader (nie ma go na stacji), przeglądarka PDF w Chrome (PDFium) i pdf.js w Firefoksie.
-Do sprawdzenia ręcznie; wynik dopiszemy tutaj.
+Chrome (przeglądarka PDF na PDFium), sprawdzone ręcznie przez właściciela 2026-12-01 na pliku z `604be2b`:
+kopia pojedynczych wzorów daje zapis liniowy (`∫_0^∞e^(−x^2) dx=√π/2`, `∑_(k=1)^n k=(n(n+1))/2`,
+`(■(a&b@c&d))^(−1)=1/(ad−bc)(■(d&−b@−c&a))`), a kopia całej strony daje tekst w kolejności czytania, ze
+wzorami w wierszach i bez rozdzielania wierszy (tak samo jak `pdftotext`).
+
+Niesprawdzone: Acrobat Reader (nie ma go na stacji) i pdf.js w Firefoksie.
