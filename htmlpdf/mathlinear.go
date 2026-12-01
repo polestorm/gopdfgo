@@ -47,6 +47,19 @@ func (w *linearWriter) raw(s string) {
 	w.word, w.open = false, false
 }
 
+// space dopisuje odstęp (mspace, mtext z samych spacji, np. „\ ” z LaTeX-a); kilka odstępów z rzędu
+// daje jedną spację, a odstęp na początku zapisu nic.
+func (w *linearWriter) space() {
+	if s := w.b.String(); s != "" && !strings.HasSuffix(s, " ") {
+		w.raw(" ")
+	}
+}
+
+// blank: tekst z samych odstępów, także niełamliwych (U+00A0, U+2000–200A, U+202F, U+3000…).
+func blank(s string) bool {
+	return strings.TrimFunc(s, unicode.IsSpace) == ""
+}
+
 // mathElement: element MathML o danej nazwie.
 func mathElement(n *html.Node, name string) bool {
 	return n != nil && n.Type == html.ElementNode && n.Namespace == "math" && n.Data == name
@@ -258,13 +271,17 @@ func (w *linearWriter) node(n *html.Node) {
 	case "mi", "mn", "mo":
 		w.write(tokenText(n))
 	case "mtext":
-		if t := tokenText(n); t != "" {
+		if t := tokenText(n); blank(t) {
+			if t != "" {
+				w.space()
+			}
+		} else {
 			w.write(`"` + t + `"`)
 		}
 	case "ms":
 		w.write(`"` + tokenText(n) + `"`)
 	case "mspace":
-		w.raw(" ")
+		w.space()
 	case "mphantom", "annotation", "annotation-xml", "none", "mprescripts":
 	case "semantics", "maction":
 		if c := at(0); c != nil {

@@ -160,3 +160,11 @@ Wynik na `testdata/math/formulas.html` (19 wzorów, 11 różnych treści):
 - rozmiar (polecenie `gopdfgo -fonts testdata/fonts`) wobec `21c671a`: z tagami 21 065 B → 25 352 B
   (+20%, ok. 390 B na różny wzór), PDF/A-3a z PDF/UA-1 25 576 B → 29 853 B, bez tagów bez zmian. Opcja
   wyłączająca nie jest dodana; wróci, jeśli rozmiar okaże się problemem w dokumentach z setkami wzorów.
+
+## Poprawka: odstęp w zapisie liniowym (2026-12-01)
+
+Próba całego łańcucha DOCX → `godocxgo` → `gomdgo` → `gomathgo` → `gopdfgo` na 7 plikach z korpusu `godocxgo`
+(208 wzorów) pokazała, że odstęp `\ ` z LaTeX-a, czyli `<mtext>` z samą spacją niełamliwą, dawał w tekście do
+kopiowania `" "` (np. `…," "" "−∞<x<∞`). Teraz `<mtext>` z samych odstępów (także niełamliwych) pisze spację
+jak `<mspace>`, kilka odstępów z rzędu daje jedną spację, a odstęp na brzegu wzoru znika (`…, −∞<x<∞`). Trzy
+nowe przypadki w `TestMathLinear`.

@@ -69,6 +69,9 @@ func TestMathLinear(t *testing.T) {
 		{"fantom pominięty", `<mi>x</mi><mphantom><mi>y</mi></mphantom>`, "x"},
 		{"ramka", `<menclose notation="box"><mi>x</mi></menclose>`, "▭(x)"},
 		{"białe znaki", `<mi> x </mi><mo> + </mo><mtext>  a   b </mtext>`, `x+"a b"`},
+		{"odstęp z LaTeX-a", `<mi>x</mi><mo>,</mo><mtext>&#xA0;</mtext><mtext>&#xA0;</mtext><mo>−</mo><mi>∞</mi>`, "x, −∞"},
+		{"odstępy obok siebie", `<mi>a</mi><mspace width="1em"/><mtext>&#x2003;</mtext><mspace width="1em"/><mi>b</mi>`, "a b"},
+		{"odstęp na brzegu", `<mtext>&#xA0;</mtext><mi>x</mi><mspace width="1em"/>`, "x"},
 		{"pusty", ``, ""},
 	}
 	for _, c := range cases {
