@@ -3119,6 +3119,14 @@ zależnością modułu):
     z `/ActualText` i niewidoczna warstwa tekstu (tryb 3) w czcionkach Type 3 z `ToUnicode`.
 
   Dokumenty bez złożonych wzorów nie przechodzą przez nowy kod, więc ich bajty się nie zmieniają.
+- 2026-12-01, ADR 0059 pkt 2: MathML wzoru jako plik powiązany. Zmienione pliki:
+  - `pdflib/model/structure.go`: pole `AF` elementu struktury i jego zapis (`/AF`, ISO 32000-2 § 14.13.6);
+    źródło go nie miało;
+  - `webrender/backend/tagged.go`: pole `AssociatedFiles` węzła struktury;
+  - `webrender/html/document/tags.go`: `formulaSource` daje `Formula` MathML zapisany przez `htmlpdf`;
+  - `goweasyprint/pdf/tagged.go`: `buildStructure` zapisuje pliki powiązane, jeden obiekt na treść.
+
+  Dokumenty bez wzorów i PDF bez tagów się nie zmieniają.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

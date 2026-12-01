@@ -362,7 +362,9 @@ func render(html []byte, opts Options) (result Result, err error) {
 		return Result{}, fmt.Errorf("gopdfgo: %w", err)
 	}
 	if opts.Math != nil {
-		typesetMath((*htmlNode)(parsed.Root), opts.Math)
+		// PDF/A-2 dopuszcza tylko osadzone pliki PDF/A (ISO 19005-2 § 6.8), więc MathML wzoru nie jest
+		// tam plikiem powiązanym (ADR 0059)
+		typesetMath((*htmlNode)(parsed.Root), opts.Math, opts.Conformance != PDFA2b && opts.Conformance != PDFA2a)
 	}
 	parsed.Behavior = tree.Behavior{MarginsEscapeHeightLimits: opts.MarginsEscapeHeightLimits,
 		MonospaceFontSize: opts.MonospaceFontSize, ExactLengths: opts.ExactLengths, MaxShrink: maxShrink(opts.MaxShrink), Continuous: opts.Continuous}

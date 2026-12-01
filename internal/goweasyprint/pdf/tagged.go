@@ -216,13 +216,29 @@ func (c *Output) buildStructure() {
 	}
 
 	elementOf := map[any]*model.StructureElement{}
+	// pliki powiązane elementów (MathML wzorów, ADR 0059): ta sama treść, typ i relacja to jeden obiekt
+	// z nazwą pierwszego wystąpienia, więc powtórzony wzór nie powiększa pliku
+	associated := map[string]*model.FileSpec{}
+	associatedFiles := func(files []backend.Attachment) []*model.FileSpec {
+		var specs []*model.FileSpec
+		for _, f := range files {
+			key := f.MediaType + "\x00" + f.Relationship + "\x00" + string(f.Content)
+			spec := associated[key]
+			if spec == nil {
+				spec = newFileSpec(f)
+				associated[key] = spec
+			}
+			specs = append(specs, spec)
+		}
+		return specs
+	}
 	formOf := map[*model.AnnotationDict]*model.StructureElement{} // element Form widżetu (ADR 0051)
 	// build zwraca element węzła, numer jego pierwszego odcinka w kolejności rysowania (-1: brak)
 	// i to, czy element ma treść (własną albo potomków); element bez treści wraca tylko z Keep.
 	var build func(node *backend.StructureNode, parent *model.StructureElement) (*model.StructureElement, int, bool)
 	build = func(node *backend.StructureNode, parent *model.StructureElement) (*model.StructureElement, int, bool) {
 		element := &model.StructureElement{S: model.ObjName(node.Type), P: parent, Alt: node.Alt, Lang: node.Lang,
-			A: structureAttributes(node)}
+			A: structureAttributes(node), AF: associatedFiles(node.AssociatedFiles)}
 		var own []contentItem
 		if node.Owner != nil && elementOf[node.Owner] == nil {
 			own = items[node.Owner]

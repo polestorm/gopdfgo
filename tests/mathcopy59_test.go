@@ -67,3 +67,56 @@ func TestMathCopyWithoutFunction(t *testing.T) {
 		t.Error("wzór bez funkcji ma /ActualText albo czcionkę Type 3")
 	}
 }
+
+// MathML wzoru jako plik powiązany znacznika Formula (ADR 0059 pkt 2): /AF przy elemencie struktury,
+// relacja Supplement, typ application/mathml+xml, przestrzeń nazw MathML w pliku. Bez tagów i w PDF/A-2
+// (który dopuszcza tylko osadzone pliki PDF/A) pliku nie ma; powtórzony wzór dzieli jeden plik.
+func TestMathSourceAssociatedFile(t *testing.T) {
+	const page = `<!DOCTYPE html><html lang="en"><title>t</title><body style="font-family:'Noto Sans'"><p>One <math><mi>x</mi></math>, again <math><mi>x</mi></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mn>2</mn></math></p>`
+	render := func(opts htmlpdf.Options) string {
+		t.Helper()
+		opts.Fonts, opts.Math, opts.Uncompressed = testFonts(t), fixedMath(nil), true
+		result, err := htmlpdf.Render(context.Background(), []byte(page), opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(result.PDF)
+	}
+	mathFiles := regexp.MustCompile(`/Subtype /application#2Fmathml\+xml`)
+	for _, c := range []struct {
+		name string
+		opts htmlpdf.Options
+		af   int
+	}{
+		{"tagged", htmlpdf.Options{Tagged: true}, 3},
+		{"PDF/UA-1 + PDF/A-3a", htmlpdf.Options{Accessibility: htmlpdf.PDFUA1, Conformance: htmlpdf.PDFA3a}, 3},
+		{"untagged", htmlpdf.Options{}, 0},
+		{"PDF/UA-1 + PDF/A-2a", htmlpdf.Options{Accessibility: htmlpdf.PDFUA1, Conformance: htmlpdf.PDFA2a}, 0},
+	} {
+		pdf := render(c.opts)
+		if n := strings.Count(pdf, "/AF ["); n != c.af {
+			t.Errorf("%s: /AF %d razy, oczekiwane %d", c.name, n, c.af)
+		}
+		if c.af == 0 {
+			if mathFiles.MatchString(pdf) {
+				t.Errorf("%s: osadzony MathML", c.name)
+			}
+			continue
+		}
+		if n := len(mathFiles.FindAllString(pdf, -1)); n != 2 {
+			t.Errorf("%s: plików MathML %d, oczekiwane 2 (powtórzony wzór dzieli plik)", c.name, n)
+		}
+		for _, want := range []string{
+			`<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>`,
+			`<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mn>2</mn></math>`,
+			"/UF (formula-1.mml)", "/UF (formula-3.mml)", "/AFRelationship /Supplement",
+		} {
+			if !strings.Contains(pdf, want) {
+				t.Errorf("%s: brak %q", c.name, want)
+			}
+		}
+		if strings.Contains(pdf, "formula-2.mml") || strings.Contains(pdf, "/EmbeddedFiles") {
+			t.Errorf("%s: osobny plik dla powtórzonego wzoru albo pliki wzorów w drzewie /EmbeddedFiles", c.name)
+		}
+	}
+}

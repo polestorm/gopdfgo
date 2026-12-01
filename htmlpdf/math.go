@@ -2,6 +2,7 @@ package htmlpdf
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 
 	"github.com/polestorm/gopdfgo/internal/webrender/html/document"
@@ -34,8 +35,9 @@ type MathFunc func(Math) ([]byte, error)
 // odstęp akapitu, a wzór wystawiony ma wysokość samego wzoru.
 
 // typesetMath zamienia treść każdego elementu <math> drzewa root na SVG z funkcji fn. Wzory zagnieżdżone
-// w innym wzorze (annotation-xml) idą razem z zewnętrznym.
-func typesetMath(root *html.Node, fn MathFunc) {
+// w innym wzorze (annotation-xml) idą razem z zewnętrznym. Gdy source, MathML każdego wzoru trafia do PDF
+// z tagami jako plik powiązany znacznika Formula (ADR 0059).
+func typesetMath(root *html.Node, fn MathFunc, source bool) {
 	count := 0
 	var walk func(*html.Node)
 	walk = func(node *html.Node) {
@@ -45,7 +47,7 @@ func typesetMath(root *html.Node, fn MathFunc) {
 			}
 			if c.Namespace == "math" && c.DataAtom == atom.Math {
 				count++
-				replaceMath(c, count, fn)
+				replaceMath(c, count, fn, source)
 				continue
 			}
 			walk(c)
@@ -55,7 +57,7 @@ func typesetMath(root *html.Node, fn MathFunc) {
 }
 
 // replaceMath składa jeden wzór; number to jego numer w dokumencie (do ostrzeżeń).
-func replaceMath(node *html.Node, number int, fn MathFunc) {
+func replaceMath(node *html.Node, number int, fn MathFunc, embed bool) {
 	text := document.FormulaText(node)
 	warn := func(reason string) {
 		logger.WarningLogger.Printf("MathML formula %d (%s) shown as text: %s\n", number, excerpt(text), reason)
@@ -64,6 +66,11 @@ func replaceMath(node *html.Node, number int, fn MathFunc) {
 	if err := html.Render(&source, node); err != nil {
 		warn(err.Error())
 		return
+	}
+	if embed {
+		node.Attr = append(node.Attr,
+			html.Attribute{Namespace: document.ActualTextNamespace, Key: document.MathMLKey, Val: string(mathMLFile(source.Bytes()))},
+			html.Attribute{Namespace: document.ActualTextNamespace, Key: document.MathMLNameKey, Val: fmt.Sprintf("formula-%d.mml", number)})
 	}
 	display := false
 	if v, ok := attributeValue(node, "display"); ok {
@@ -100,6 +107,17 @@ func replaceMath(node *html.Node, number int, fn MathFunc) {
 		}
 	}
 	node.Attr = append(node.Attr, html.Attribute{Key: "style", Val: style})
+}
+
+// mathMLFile zwraca MathML wzoru jako samodzielny plik XML: element główny dostaje przestrzeń nazw MathML,
+// gdy autor jej nie podał (w HTML element <math> ma ją bez atrybutu xmlns).
+func mathMLFile(source []byte) []byte {
+	end := bytes.IndexByte(source, '>')
+	if !bytes.HasPrefix(source, []byte("<math")) || end < 0 || bytes.Contains(source[:end], []byte("xmlns=")) {
+		return source
+	}
+	out := append([]byte(`<math xmlns="http://www.w3.org/1998/Math/MathML"`), source[len("<math"):]...)
+	return out
 }
 
 // presentationOverflow przenosi atrybut prezentacji overflow elementu <svg> (SVG 2 § 6.5, np.

@@ -450,7 +450,33 @@ func formulaAlt(node *html.Node) string {
 const (
 	ActualTextNamespace = "gopdfgo"
 	ActualTextKey       = "actualtext"
+	// MathMLKey i MathMLNameKey (ta sama przestrzeń nazw): MathML wzoru i nazwa jego pliku, które
+	// znacznik Formula dostaje jako plik powiązany (ADR 0059).
+	MathMLKey     = "mathml"
+	MathMLNameKey = "mathml-name"
 )
+
+// formulaSource (gopdfgo) zwraca MathML wzoru jako plik powiązany znacznika Formula (/AF, ISO 32000-2
+// § 14.13; relacja Supplement i typ application/mathml+xml według PDF Association, „Best Practice Guide:
+// Math in PDF”), gdy htmlpdf go zapisał; inaczej nil.
+func formulaSource(node *html.Node) []backend.Attachment {
+	var source, name string
+	for _, a := range node.Attr {
+		if a.Namespace != ActualTextNamespace {
+			continue
+		}
+		switch a.Key {
+		case MathMLKey:
+			source = a.Val
+		case MathMLNameKey:
+			name = a.Val
+		}
+	}
+	if source == "" {
+		return nil
+	}
+	return []backend.Attachment{{Title: name, Content: []byte(source), MediaType: "application/mathml+xml", Relationship: "Supplement"}}
+}
 
 // FormulaActualText (gopdfgo) zwraca zapis liniowy wzoru, gdy node to <svg> złożonego wzoru MathML,
 // a inaczej "".
@@ -799,6 +825,7 @@ func (t *tagger) structureTree(root *html.Node) (*backend.StructureNode, string)
 					n.Alt = figureAlt(child)
 				case "Formula":
 					n.Alt = formulaAlt(child)
+					n.AssociatedFiles = formulaSource(child)
 				case "L":
 					n.ListNumbering = t.listNumbering[child]
 				case "LI":

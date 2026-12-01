@@ -181,9 +181,11 @@ func TestMathPageWithGomathgo(t *testing.T) {
 			data, err := os.ReadFile(filepath.Join("..", strings.TrimPrefix(url, "file:///")))
 			return htmlpdf.Resource{Data: data}, err
 		}}
-	for _, ua := range []bool{false, true} {
+	// bez tagów, PDF/UA-1 z PDF/A-2a (bez plików powiązanych) i z PDF/A-3a (z MathML wzorów jako /AF, ADR 0059)
+	for _, conformance := range []htmlpdf.Conformance{"", htmlpdf.PDFA2a, htmlpdf.PDFA3a} {
+		ua := conformance != ""
 		if ua {
-			opts.Accessibility, opts.Conformance = htmlpdf.PDFUA1, htmlpdf.PDFA2a
+			opts.Accessibility, opts.Conformance = htmlpdf.PDFUA1, conformance
 		}
 		result, err := htmlpdf.Render(context.Background(), page, opts)
 		if err != nil {
@@ -216,7 +218,11 @@ func TestMathPageWithGomathgo(t *testing.T) {
 		if err := os.WriteFile(file, result.PDF, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		for _, profile := range []string{"ua1", "2a"} { // z niewidoczną warstwą tekstu wzorów (ADR 0059)
+		profiles := []string{"ua1", "2a"} // z niewidoczną warstwą tekstu wzorów (ADR 0059)
+		if conformance == htmlpdf.PDFA3a {
+			profiles = []string{"ua1", "3a"}
+		}
+		for _, profile := range profiles {
 			report, _ := exec.Command(verapdf, "-f", profile, "--format", "text", file).CombinedOutput()
 			if !strings.HasPrefix(string(report), "PASS ") {
 				t.Errorf("veraPDF odrzuca stronę ze wzorami w profilu %s:\n%s", profile, report)

@@ -116,7 +116,7 @@ with its own layout engine and an HTML converter.
     function that turns `<math>` into SVG (`Options.Math`); the `gopdfgo` command uses gomathgo, and the build
     tag `nomath` leaves it out. In gopdfgo's PDF a formula is drawn as paths with an invisible text layer, so
     copying or searching it gives the formula in the linear UnicodeMath notation (`E=mc^2`, `(a+b)/c`, ADR 0059);
-    a tagged PDF also gives it alternative text.
+    a tagged PDF also gives it alternative text and attaches its MathML.
 [^pop]: Stars and forks on 2026-11-24.
 
 ## Examples

@@ -54,6 +54,9 @@ type StructureNode struct {
 	Scope            string
 	RowSpan, ColSpan int
 	ListNumbering    string
+	// AssociatedFiles (gopdfgo): pliki powiązane z elementem (/AF, ISO 32000-2 § 14.13), np. MathML
+	// wzoru przy Formula (ADR 0059); identyczne pliki są zapisywane w PDF raz.
+	AssociatedFiles []Attachment
 }
 
 // TaggedDocument to cel, który przyjmuje drzewo struktury. Wywoływane po narysowaniu wszystkich stron

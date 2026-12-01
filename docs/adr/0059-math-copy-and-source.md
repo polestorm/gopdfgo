@@ -1,6 +1,6 @@
 # 0059 Wzór do kopiowania i wyszukiwania (`/ActualText`) i MathML wzoru jako plik powiązany (`/AF`)
 
-Status: przyjęta · 2026-12-01; punkt 1 wdrożony 2026-12-01, punkt 2 zaplanowany
+Status: przyjęta · 2026-12-01; wdrożona 2026-12-01
 
 ## Kontekst
 
@@ -135,3 +135,28 @@ Szybki podgląd macOS (spacja w Finderze, PDFKit), sprawdzony ręcznie przez wł
 samym pliku: kopie trzech wzorów wystawionych (z `∑`) i kopia całej strony identyczne jak w Chrome.
 
 Niesprawdzone: Acrobat Reader (właściciel go nie używa).
+
+## Wdrożenie punktu 2 (2026-12-01)
+
+Wartości sprawdzone z PDF Association, „Best Practice Guide: Math in PDF” (pdfa.org): plik MathML
+powiązany z `Formula` ma `/AFRelationship /Supplement` i typ `application/mathml+xml`; PDF/UA-2 wymaga
+powiązania treści matematycznej z MathML (plikiem powiązanym albo elementami struktury w przestrzeni nazw
+MathML). Nazwa pliku nie jest tam ustalona; zostaje `formula-N.mml`.
+
+- `htmlpdf` zapisuje przy elemencie `<math>` (atrybuty w przestrzeni nazw `gopdfgo`) ten sam MathML, który
+  dostaje funkcja `Options.Math`, z dopisaną przestrzenią nazw MathML, gdy autor jej nie podał (w HTML
+  `<math>` ma ją bez atrybutu `xmlns`), i nazwę pliku. Dotyczy to też wzoru, którego funkcja nie złożyła:
+  zostaje tekstem, ale `Formula` nadal opisuje wzór. Bez `Options.Math` wzory nie przechodzą przez
+  `htmlpdf`, więc pliku nie dostają.
+- `tags.go` daje węzłowi `Formula` plik powiązany, a warstwa PDF zapisuje `/AF` przy elemencie struktury
+  (nowe pole `model.StructureElement.AF`). Ta sama treść, typ i relacja to jeden obiekt pliku z nazwą
+  pierwszego wystąpienia. Pliki nie trafiają do drzewa `/EmbeddedFiles`.
+- PDF/A-2 (2a, 2b): bez plików, bez ostrzeżenia. PDF bez tagów: bez plików.
+
+Wynik na `testdata/math/formulas.html` (19 wzorów, 11 różnych treści):
+
+- veraPDF: PDF/UA-1 i PDF/A-3a z plikami powiązanymi, PDF/UA-1 i PDF/A-2a bez nich, bez błędów;
+- 11 osadzonych plików to poprawny XML (parser `xml.dom.minidom`);
+- rozmiar (polecenie `gopdfgo -fonts testdata/fonts`) wobec `21c671a`: z tagami 21 065 B → 25 352 B
+  (+20%, ok. 390 B na różny wzór), PDF/A-3a z PDF/UA-1 25 576 B → 29 853 B, bez tagów bez zmian. Opcja
+  wyłączająca nie jest dodana; wróci, jeśli rozmiar okaże się problemem w dokumentach z setkami wzorów.

@@ -157,7 +157,10 @@ lay out, such as `menclose`. To fail instead, record the errors in the function 
 `Render`. Without `Options.Math`, formulas are shown as the text of their elements. The formula in the PDF is
 drawn as paths with an invisible text layer on the baseline of its line: selecting, copying and searching it
 gives the formula in the linear UnicodeMath notation (Unicode Technical Note #28), for example `E=mc^2`,
-`(a+b)/c` or `∑_(k=1)^n k`, which Word turns back into a formula when it is pasted into an equation.
+`(a+b)/c` or `∑_(k=1)^n k`, which Word turns back into a formula when it is pasted into an equation. In a tagged PDF the `Formula` element
+also carries the MathML of the formula as an associated file (`/AF`, relationship `Supplement`, type
+`application/mathml+xml`, named `formula-N.mml`), so programs reading the PDF get its full structure. PDF/A-2
+allows only PDF/A files to be embedded, so there the MathML is left out.
 
 The `gopdfgo` command does this by default. `go build -tags nomath ./cmd/gopdfgo` leaves the adapter out:
 the program is 1.3 MB smaller and formulas are shown as text.

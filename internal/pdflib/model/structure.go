@@ -266,6 +266,9 @@ type StructureElement struct {
 	Alt        string            // optional, text string
 	E          string            // optional, text string
 	ActualText string            // optional, text string
+	// gopdfgo: AF to pliki powiązane z elementem (ISO 32000-2 § 14.13.6), np. MathML elementu Formula
+	// (ADR 0059). Źródło tego pola nie miało.
+	AF []*FileSpec
 }
 
 // `own` reference is needed to encrypt, and for the kids
@@ -332,6 +335,13 @@ func (s *StructureElement) pdfString(pdf pdfWriter, own, parent Reference) strin
 	}
 	if s.ActualText != "" {
 		b.fmt("/ActualText %s", pdf.EncodeString(s.ActualText, TextString, own))
+	}
+	if len(s.AF) != 0 {
+		refs := make([]string, len(s.AF))
+		for i, spec := range s.AF {
+			refs[i] = pdf.addItem(spec).String()
+		}
+		b.fmt("/AF [%s]", strings.Join(refs, " "))
 	}
 	b.WriteString(">>")
 	return b.String()
