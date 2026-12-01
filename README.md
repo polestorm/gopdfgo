@@ -144,11 +144,16 @@ Chromium, and passes the W3C tests listed above. Before 1.0 the API may still ch
 is not: [`docs/usage.md`](docs/usage.md#what-is-supported); remaining differences from Chromium and their reasons:
 [`docs/overview.md`](docs/overview.md).
 
+Burn-in of the latest release, v0.1.1: no fuzzing (it has no fuzzers; the first, for the `sign` package, is in
+`main`); test corpora run on 2026-11-26. Every release, fuzzing campaign and corpus run is listed in
+[`docs/test-log.md`](docs/test-log.md).
+
 ## Documentation
 
 - [`docs/usage.md`](docs/usage.md): how to use the library and the commands.
 - [`docs/overview.md`](docs/overview.md): measurements against Chromium, unsupported features, requirements.
 - [`docs/comparison.md`](docs/comparison.md): gopdfgo, folio and Chromium side by side.
+- [`docs/test-log.md`](docs/test-log.md): what each release went through: fuzzing and test corpus runs.
 - [`docs/benchmarks.md`](docs/benchmarks.md): how the comparison is measured, with the raw results; tools in
   [`tools/bench`](tools/bench) and [`tools/verify`](tools/verify).
 - In Polish: [`docs/provenance.md`](docs/provenance.md) (origin of the inherited code and every change made to

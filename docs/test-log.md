@@ -1,0 +1,52 @@
+# Test log
+
+What each release went through before and after it was tagged: fuzzing campaigns and runs over the test
+corpora. Entries are appended and never edited; a repeated run gets a new line. Method and tools of the corpus
+runs are in [`benchmarks.md`](benchmarks.md); raw results are in [`benchmarks/`](benchmarks/). The format is the
+same in every go*go repository (ADR 0058).
+
+Fuzzing time is given as **core-hours**: wall-clock time × fuzzing processes, one process per core. A campaign
+of "24 h (6 h × 4)" ran 6 hours on 4 cores; a campaign marked **wall-clock** ran its full time on the clock.
+Runs on the slower Synology NAS count wall-clock time only.
+
+## Unreleased (`main`)
+
+### Fuzzing
+
+| Fuzzer | Where | From – to | Wall-clock | Processes | Core-hours | Executions | New inputs | Failures |
+|---|---|---|---|---|---|---|---|---|
+| `sign.FuzzArchiveInventory` | Apple M4 laptop, local check | 2026-11-30, 60 s | 1 min | 2 | 0.03 | 18 904 | 84 | none |
+| `sign.FuzzArchiveInventory` | M5 Pro (Apple M5 Pro, 15 cores), job `2fd7108` | queued 2026-11-30 23:47 | 2 h planned | 10 | 20 planned | | | |
+
+### Test corpora
+
+| Date | Commit | Corpus | Result | Raw result |
+|---|---|---|---|---|
+| 2026-12-01 | `d608bb6` | MathML page `testdata/math/formulas.html` against Chrome 158 and folio | same layout as Chrome at 110 dpi except two line-breaking details; folio does not lay out MathML | [`2026-12-01-math.json`](benchmarks/2026-12-01-math.json) |
+
+## v0.1.1 — 2026-11-26, `5de1cdb`
+
+### Fuzzing
+
+None: this version has no fuzzers (the first, `sign.FuzzArchiveInventory`, came after it).
+
+### Test corpora
+
+| Date | Commit | Corpus | Result | Raw result |
+|---|---|---|---|---|
+| 2026-11-26 | `c228df4` | 40 test documents against Chromium 158 and folio | page count equal to Chromium 38 of 40; words on the same page 92%; median vertical offset 0.2 pt | [`2026-11-26-compare.json`](benchmarks/2026-11-26-compare.json), [`2026-11-26-summary.md`](benchmarks/2026-11-26-summary.md) |
+| 2026-11-26 | `c228df4` | W3C SVG reftests | 194 of 235 (191 exact, 3 edge) | [`2026-11-26-svg.tsv`](benchmarks/2026-11-26-svg.tsv) |
+| 2026-11-26 | `c0b1a68` → `c109135` | W3C tests, byte reproducibility across the memory-leak fix | 0 differences over 11 689 documents and 46 756 renders | [`2026-11-26-w3cbytes.txt`](benchmarks/2026-11-26-w3cbytes.txt) |
+
+## v0.1.0 — 2026-11-24, `77426a5`
+
+### Fuzzing
+
+None: this version has no fuzzers.
+
+### Test corpora
+
+| Date | Commit | Corpus | Result | Raw result |
+|---|---|---|---|---|
+| 2026-11-24 | `c0a9f7d` | W3C CSS reftests, 11 areas | 9484 of 10962 (9020 exact, 464 edge) | `tools/verify/baselines/css.tsv` |
+| 2026-11-24 | `c0a9f7d` | W3C tests, byte reproducibility | 0 differences over 11 689 documents and 46 756 renders | log not kept |
