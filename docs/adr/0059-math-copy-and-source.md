@@ -123,4 +123,12 @@ kopia pojedynczych wzorów daje zapis liniowy (`∫_0^∞e^(−x^2) dx=√π/2`,
 `(■(a&b@c&d))^(−1)=1/(ad−bc)(■(d&−b@−c&a))`), a kopia całej strony daje tekst w kolejności czytania, ze
 wzorami w wierszach i bez rozdzielania wierszy (tak samo jak `pdftotext`).
 
-Niesprawdzone: Acrobat Reader (nie ma go na stacji) i pdf.js w Firefoksie.
+Firefox (pdf.js), sprawdzone ręcznie przez właściciela 2026-12-01 na tym samym pliku: kopia całej strony
+identyczna jak w Chrome. W kopii pojedynczego wzoru `∑_(k=1)^n k=(n(n+1))/2` zabrakło pierwszego znaku
+(`_(k=1)^n k=…`). Całość strony ma `∑`, więc warstwa tekstu jest poprawna; przyczyną jest zaznaczanie
+myszą: niewidoczne znaki dzielą szerokość wzoru po równo (tu 22 części), a duży znak sumy zajmuje na
+rysunku znacznie więcej niż 1/22 szerokości, więc zaznaczenie zaczęte na nim łatwo omija pierwszą część.
+Znaki rozłożone według położenia na rysunku wymagałyby pozycji z `gomathgo` (pytanie 30); do tego czasu
+całość wzoru najpewniej kopiuje się zaznaczeniem zaczętym przed nim.
+
+Niesprawdzone: Acrobat Reader (nie ma go na stacji).
