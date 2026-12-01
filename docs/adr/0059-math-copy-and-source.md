@@ -131,4 +131,7 @@ rysunku znacznie więcej niż 1/22 szerokości, więc zaznaczenie zaczęte na ni
 Znaki rozłożone według położenia na rysunku wymagałyby pozycji z `gomathgo` (pytanie 30); do tego czasu
 całość wzoru najpewniej kopiuje się zaznaczeniem zaczętym przed nim.
 
-Niesprawdzone: Acrobat Reader (nie ma go na stacji).
+Szybki podgląd macOS (spacja w Finderze, PDFKit), sprawdzony ręcznie przez właściciela 2026-12-01 na tym
+samym pliku: kopie trzech wzorów wystawionych (z `∑`) i kopia całej strony identyczne jak w Chrome.
+
+Niesprawdzone: Acrobat Reader (właściciel go nie używa).
