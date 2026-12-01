@@ -17,7 +17,7 @@ They need to be measured again after engine changes. The tools are in `tools/ben
 
 | | Chromium | gopdfgo |
 |---|---|---|
-| software | browser: 460 MB on a Linux server (`du -sh /opt/google/chrome`) plus system libraries from packages; 2.2 GB on macOS | 20.5 MB command-line binary (`go build`, macOS arm64, 2026-11-24, after ADR 0053 removed the inherited HTTP client); 15.1 MB with `-ldflags "-s -w"`. Earlier: 25.2 MB on 2026-11-24 before ADR 0053; 19.1 MB linux/amd64 with `-trimpath -ldflags "-s -w"` on 2026-11-22 |
+| software | browser: 460 MB on a Linux server (`du -sh /opt/google/chrome`) plus system libraries from packages; 2.2 GB on macOS | 22.0 MB command-line binary (`go build`, macOS arm64, 2026-12-01, `tools/bench/sizes.sh`); 16.4 MB with `-ldflags "-s -w"`; 1.3 MB of it is the MathML typesetter, left out by `-tags nomath` (ADR 0057). Earlier: 20.5 MB on 2026-11-24 after ADR 0053 removed the inherited HTTP client; 25.2 MB on 2026-11-24 before ADR 0053; 19.1 MB linux/amd64 with `-trimpath -ldflags "-s -w"` on 2026-11-22 |
 | fonts | system fonts | supplied by the caller (in [xml.pro](https://xml.pro): 2.1 MB, five Noto files); system fonts only in a separate build (`-tags systemfonts`, ADR 0039) |
 | installation and updates | browser package, security updates, a writable home directory for the browser process | one static binary, nothing to install on the system |
 

@@ -123,6 +123,21 @@ The pixel-exact part, the formula drawn like the same SVG placed in HTML, is the
 
 ## Recorded runs
 
+### MathML formulas, 2026-12-01, commit `d608bb6`
+
+- Machine: Apple M4, macOS 27; Go 1.26.6, Poppler 26.10.0, Google Chrome 158.0.8127.88, gomathgo
+  `v0.0.0-20261130222234-c2534e37a14b`, folio at `29bca95`.
+- Command: `sh tools/bench/math.sh bench/out/math`; raw result with the SHA-256 of the three PDFs:
+  [`benchmarks/2026-12-01-math.json`](benchmarks/2026-12-01-math.json).
+- gopdfgo and Chromium: formulas stand on the baseline at 9, 12 and 20 pt, take the paragraph colour, the
+  colour of a nested `span` and the colour set in the formula. Displayed formulas are centred on their own
+  lines. Positions agree to a pixel at 110 dpi. Two differences:
+  - Chromium breaks a line between a formula and the comma after it, which UAX #14 (LB13) does not allow and
+    gopdfgo does not do;
+  - Chromium leaves about 0.3 em after a cube root at 20 pt.
+- folio prints the text of the MathML elements (`x2+y2=r2`). Displayed formulas run into the paragraph, and the
+  sum and the matrix come out as columns of single characters. The colour inside a formula is lost.
+
 ### 2026-11-26, commit `c228df4`
 
 - Machine: Apple M4, 10 cores, 32 GB, macOS 27 (Darwin 27.0.0, arm64), mains power, load average about 2 before
@@ -134,6 +149,9 @@ The pixel-exact part, the formula drawn like the same SVG placed in HTML, is the
   [`benchmarks/2026-11-26-summary.md`](benchmarks/2026-11-26-summary.md).
 - Program sizes: `sh tools/bench/sizes.sh`, [`benchmarks/2026-11-26-sizes.json`](benchmarks/2026-11-26-sizes.json):
   gopdfgo 20.5 MB (15.1 MB with `-ldflags "-s -w"`), folio 11.7 MB (8.1 MB).
+  Repeated on 2026-12-01 at commit `d608bb6`, after the MathML adapter was added to the command (ADR 0057):
+  [`benchmarks/2026-12-01-sizes.json`](benchmarks/2026-12-01-sizes.json), gopdfgo 22.0 MB (16.4 MB), folio
+  unchanged.
 - SVG reftests at the same engine state: `sh tools/verify/svg.sh`,
   [`benchmarks/2026-11-26-svg.tsv`](benchmarks/2026-11-26-svg.tsv): 194 of 235 (191 exact, 3 edge).
 - Reproducibility: the `gopdfgo` and `gopdfgo-cache` runs wrote the same bytes for all 44 documents in separate

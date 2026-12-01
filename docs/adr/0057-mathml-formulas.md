@@ -98,7 +98,10 @@ względem Chrome, do zgłoszenia niżej.
 
 Rozmiar polecenia (`go build -trimpath -ldflags="-s -w"`, darwin/arm64): 16,41 MB z adapterem, 15,09 MB
 z `-tags nomath`, czyli +1,32 MB (czcionka 0,84 MB i kod składu). Czas całego procesu na stronie testowej:
-20 ms w obu wariantach. Liczby w README mierzy `tools/bench/sizes.sh` (`docs/benchmarks.md`).
+20 ms w obu wariantach. Liczby w README mierzy `tools/bench/sizes.sh` (`go build` bez `-trimpath`):
+22,03 MB (dotąd 20,5 MB), bez tablicy symboli 16,44 MB (dotąd 15,1 MB), commit `d608bb6`
+(`docs/benchmarks/2026-12-01-sizes.json`). Porównanie z Chrome i folio powtarza `tools/bench/math.sh`, a surowy
+wynik jest w `docs/benchmarks/2026-12-01-math.json`.
 
 Testy: `tests/math25_test.go`.
 - `TestMathReplacedLikeInlineSVG`: wzór ze stałym SVG ma te same piksele co to samo SVG wstawione w HTML

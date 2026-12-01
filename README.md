@@ -22,7 +22,7 @@ engine in Go (details in [Comparison](#comparison)):
   of Y" in the text, footnotes, all 16 margin boxes, running headers, **hyphenation** for 24 languages built in.
 - **Archival and accessible output**: PDF/A-2 and PDF/A-3 (levels b and a), PDF/UA-1 and Factur-X e-invoices,
   checked with veraPDF and Mustang; PAdES signatures in an optional package.
-- **One small program**: a single Go binary of 20.5 MB instead of a 460 MB browser, 4–21 times faster than
+- **One small program**: a single Go binary of 22.0 MB instead of a 460 MB browser, 4–21 times faster than
   Chromium on business documents, with 44–104 MB of memory per document. Fonts and files come only from the caller;
   nothing is read from the disk or the network unless you allow it.
 - **Standards first**: the layout follows the W3C specifications and is tested on their test suites: 9484 of
@@ -44,8 +44,8 @@ with its own layout engine and an HTML converter.
 | | gopdfgo | Chromium 158 | folio |
 |---|:---:|:---:|:---:|
 | Approach | WeasyPrint's layout model ported to Go, extended | a web browser printing a page | own layout engine in Go |
-| Dependencies[^deps] | 7 Go modules | a browser process and system libraries | 3 Go modules 🥇 |
-| Program size[^size] | 20.5 MB | about 460 MB on Linux | 11.7 MB 🥇 |
+| Dependencies[^deps] | 8 Go modules | a browser process and system libraries | 3 Go modules 🥇 |
+| Program size[^size] | 22.0 MB | about 460 MB on Linux | 11.7 MB 🥇 |
 | Invoice, 3 pages[^bench] | 42 ms | 563 ms | 24 ms 🥇 |
 | Book, 255 pages | 1.1 s | 2.2 s | 0.49 s 🥇 |
 | Book with a table of contents | 1.4 s 🥇 | 2.2 s, no page numbers | not supported |
@@ -82,9 +82,11 @@ with its own layout engine and an HTML converter.
 | GitHub popularity[^pop] | new | Chromium itself | 884 stars, 61 forks |
 
 [^deps]: Go modules the program needs (`go version -m`). gopdfgo: go-text (shaping), benoitkugler/pdf and
-    pstokenizer (PDF writing), hhrutter/lzw and three `golang.org/x` modules; all pure Go.
-[^size]: The command-line program as built by `go build` on macOS arm64 on 2026-11-26 (15.1 and 8.1 MB without
-    the symbol table; `tools/bench/sizes.sh`, folio at commit `29bca95`). Chromium: the browser directory on a
+    pstokenizer (PDF writing), hhrutter/lzw, three `golang.org/x` modules and gomathgo (formulas, only in the
+    command; the build tag `nomath` leaves it out); all pure Go.
+[^size]: The command-line program as built by `go build` on macOS arm64 on 2026-12-01 (16.4 and 8.1 MB without
+    the symbol table; `tools/bench/sizes.sh`, folio at commit `29bca95`). 1.3 MB of gopdfgo is the formula
+    typesetter with its font, which the build tag `nomath` leaves out. Chromium: the browser directory on a
     Linux server (`du -sh /opt/google/chrome`, 2026-11-20; not repeatable from this repository); the macOS
     application is 2.2 GB.
 [^bench]: Whole process, median of 5 runs, measured 2026-11-26 at commit `c228df4` on one Apple M4 laptop, with

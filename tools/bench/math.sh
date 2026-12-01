@@ -4,9 +4,8 @@
 # pdftoppm for a side-by-side look. Writes <output dir>/math.json with the versions, commands and SHA-256 of
 # every PDF. Run from the repository root; method in docs/benchmarks.md (MathML formulas), ADR 0057.
 set -eu
-OUT=${1:?usage: math.sh <output dir>}
+OUT=$(mkdir -p "${1:?usage: math.sh <output dir>}" && cd "$1" && pwd)
 PAGE=testdata/math/formulas.html
-mkdir -p "$OUT"
 go build -o "$OUT/gopdfgo" ./cmd/gopdfgo
 "$OUT/gopdfgo" -in "$PAGE" -out "$OUT/gopdfgo.pdf" -fonts testdata/fonts -root testdata -quiet
 sh tools/bench/chromium.sh "$OUT/chromium" "$PAGE" >/dev/null

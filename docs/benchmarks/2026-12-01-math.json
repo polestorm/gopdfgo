@@ -1,0 +1,14 @@
+{
+ "date": "2026-12-01T07:59:16Z",
+ "gopdfgo_commit": "d608bb6e2481ed44e9a47727994efcdbbb6aacaa",
+ "go": "go version go1.26.6 darwin/arm64",
+ "gomathgo": "v0.0.0-20261130222234-c2534e37a14b",
+ "chrome": "Google Chrome 158.0.8127.88 ",
+ "folio_version": "v0.11.1-0.20261118090612-29bca955eaed",
+ "commands": {
+  "gopdfgo": "gopdfgo -in testdata/math/formulas.html -out gopdfgo.pdf -fonts testdata/fonts -root testdata",
+  "chromium": "tools/bench/chromium.sh <dir> testdata/math/formulas.html",
+  "folio": "folio-harness -in testdata/math/formulas.html -root testdata/math -fonts testdata/fonts -out folio.pdf"
+ },
+ "sha256": {"gopdfgo": "ec1fe8bc4b79db8ea47d1c69cfa961c5ee10701784e7a9b5c0b3db4254c2498d", "chromium": "d2adec8b1d7e6d78ea7f5e87bb2eb45f3f8cc2e142f6c09d12129408cb293341", "folio": "87de23ef3267183a4af809a55dd453cfcc10a0c98d945723881bfe74da704140"}
+}

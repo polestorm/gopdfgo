@@ -1,0 +1,10 @@
+{
+ "date": "2026-12-01T07:59:08Z",
+ "gopdfgo_commit": "d608bb6e2481ed44e9a47727994efcdbbb6aacaa",
+ "go": "go version go1.26.6 darwin/arm64",
+ "folio_version": "v0.11.1-0.20261118090612-29bca955eaed",
+ "gopdfgo": 22034914,
+ "gopdfgo_stripped": 16442866,
+ "folio": 11688882,
+ "folio_stripped": 8113010
+}
