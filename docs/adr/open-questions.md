@@ -231,3 +231,15 @@ testów 9 Chrome też nie zalicza, 9 ma układ jak w Chrome i różni się tylko
 przypadkiem (wiszenie odstępów innych niż spacja), 1 (`trailing-other-space-separators-002`) nierozebrany,
 Chrome też go nie zalicza. Norma nie określa precyzji obliczeń (ADR 0013), `Options.ExactLengths` daje
 wartości dokładne. Punkt 2 pozostaje otwarty.
+
+## 30. Znaki wzoru jako tekst z osadzoną czcionką matematyczną
+
+Otwarte od 2026-12-01 (ADR 0059, odłożone przez właściciela „na kiedyś”). Dziś `gomathgo` zapisuje znaki
+wzoru w SVG jako kontury, więc wzór w PDF nie jest tekstem: zaznaczanie znak po znaku nie działa, a przy
+setkach wzorów plik jest większy niż z osadzonym podzbiorem czcionki. TeX, Word i Chrome piszą znaki wzoru
+tekstem w czcionce matematycznej. SVG tego nie wyrazi, bo rozciągnięte nawiasy i warianty rozmiaru nie mają
+własnych znaków Unicode, więc potrzebny jest nowy wynik `gomathgo`: lista znaków (identyfikator znaku
+w czcionce, znak Unicode albo brak, pozycja, rozmiar) i kresek, a po stronie `gopdfgo` druga postać
+`Options.Math` i osadzenie czcionki STIX Two Math jak czcionek tekstu. To zgłoszenie do `gomathgo` (tamtego
+repozytorium nie zmieniamy z tej sesji). `/ActualText` z ADR 0059 zostaje także wtedy, bo kopia samych
+znaków wzoru jest rozsypana (ułamki, indeksy).
