@@ -155,7 +155,9 @@ A formula the function rejects keeps its text and gives a warning: `MathML formu
 text: …`. Rendering does not fail, because foreign MathML often contains constructs that gomathgo does not
 lay out, such as `menclose`. To fail instead, record the errors in the function and check them after
 `Render`. Without `Options.Math`, formulas are shown as the text of their elements. The formula in the PDF is
-drawn as paths, so its text cannot be selected or searched.
+drawn as paths with an invisible text layer on the baseline of its line: selecting, copying and searching it
+gives the formula in the linear UnicodeMath notation (Unicode Technical Note #28), for example `E=mc^2`,
+`(a+b)/c` or `∑_(k=1)^n k`, which Word turns back into a formula when it is pasted into an equation.
 
 The `gopdfgo` command does this by default. `go build -tags nomath ./cmd/gopdfgo` leaves the adapter out:
 the program is 1.3 MB smaller and formulas are shown as text.

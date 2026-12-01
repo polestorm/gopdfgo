@@ -17,6 +17,7 @@ Runs on the slower Synology NAS count wall-clock time only.
 |---|---|---|---|---|---|---|---|---|
 | `sign.FuzzArchiveInventory` | Apple M4 laptop, local check | 2026-11-30, 60 s | 1 min | 2 | 0.03 | 18 904 | 84 | none |
 | `sign.FuzzArchiveInventory` | M5 Pro (Apple M5 Pro, 15 cores), job `2fd7108` | queued 2026-11-30 23:47 | 2 h planned | 10 | 20 planned | | | |
+| `htmlpdf.FuzzMathLinear` | Apple M4 laptop, local check before commit | 2026-12-01, 60 s | 1 min | 2 | 0.03 | 1 408 817 | 358 | none |
 
 ### Test corpora
 

@@ -61,6 +61,9 @@ type cache struct {
 	formTexts map[*model.XObjectForm]bool
 	// fontSupport (gopdfgo): pamięć wyniku isSupportedFont według treści fontu (SetFontSupportCache)
 	fontSupport func(content []byte, compute func([]byte) bool) bool
+	// invisible (gopdfgo): czcionki Type 3 niewidocznej warstwy tekstu (DrawWithActualText); trafiają do
+	// pliku tylko wtedy, gdy któraś strona ich użyje
+	invisible *invisibleFonts
 }
 
 func newCache() cache {
@@ -72,6 +75,8 @@ func newCache() cache {
 		maskLimit: new([2]fl),
 		forms:     make(map[sharedFormKey]*model.XObjectForm),
 		formTexts: make(map[*model.XObjectForm]bool),
+
+		invisible: &invisibleFonts{codes: make(map[rune]invisibleCode)},
 	}
 }
 

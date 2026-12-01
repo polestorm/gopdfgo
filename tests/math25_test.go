@@ -195,8 +195,15 @@ func TestMathPageWithGomathgo(t *testing.T) {
 		if !ua {
 			if _, err := exec.LookPath("pdftotext"); err == nil {
 				text := string(extractText(t, result.PDF))
-				if !strings.Contains(text, "stand on the baseline") || strings.Contains(text, "mc2") || strings.Contains(text, "∑") {
-					t.Errorf("tekst strony: %q", text)
+				// wzory są w tekście zapisem liniowym (/ActualText, ADR 0059), nie znakami elementów MathML
+				for _, want := range []string{"the circle x^2+y^2=r^2, the index α_i and the fraction (a+b)/c stand on the baseline",
+					"E=mc^2", "∑_(k=1)^n k=(n(n+1))/2", "(■(a&b@c&d))^(−1)=1/(ad−bc)(■(d&−b@−c&a))"} {
+					if !strings.Contains(text, want) {
+						t.Errorf("w tekście strony brak %q:\n%s", want, text)
+					}
+				}
+				if strings.Contains(text, "mc2") {
+					t.Errorf("tekst elementów MathML w tekście strony: %q", text)
 				}
 			}
 			continue
@@ -209,7 +216,7 @@ func TestMathPageWithGomathgo(t *testing.T) {
 		if err := os.WriteFile(file, result.PDF, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		for _, profile := range []string{"ua1", "2a"} {
+		for _, profile := range []string{"ua1", "2a"} { // z niewidoczną warstwą tekstu wzorów (ADR 0059)
 			report, _ := exec.Command(verapdf, "-f", profile, "--format", "text", file).CombinedOutput()
 			if !strings.HasPrefix(string(report), "PASS ") {
 				t.Errorf("veraPDF odrzuca stronę ze wzorami w profilu %s:\n%s", profile, report)

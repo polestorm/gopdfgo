@@ -444,6 +444,28 @@ func formulaAlt(node *html.Node) string {
 	return FormulaText(node)
 }
 
+// ActualTextNamespace i ActualTextKey (gopdfgo) nazywają atrybut elementu <math>, w którym htmlpdf
+// zapisuje zapis liniowy złożonego wzoru (ADR 0059). Parser HTML nie tworzy atrybutów w tej przestrzeni
+// nazw, więc autor dokumentu nie może go podać.
+const (
+	ActualTextNamespace = "gopdfgo"
+	ActualTextKey       = "actualtext"
+)
+
+// FormulaActualText (gopdfgo) zwraca zapis liniowy wzoru, gdy node to <svg> złożonego wzoru MathML,
+// a inaczej "".
+func FormulaActualText(node *html.Node) string {
+	if node == nil || node.Namespace != "svg" || node.Parent == nil || node.Parent.Namespace != "math" || node.Parent.DataAtom != atom.Math {
+		return ""
+	}
+	for _, a := range node.Parent.Attr {
+		if a.Namespace == ActualTextNamespace && a.Key == ActualTextKey {
+			return a.Val
+		}
+	}
+	return ""
+}
+
 // FormulaText (gopdfgo) zwraca tekst elementu MathML bez adnotacji (<annotation>, <annotation-xml>):
 // znaki elementów leksykalnych w kolejności dokumentu, ze zwiniętymi białymi znakami.
 func FormulaText(node *html.Node) string {

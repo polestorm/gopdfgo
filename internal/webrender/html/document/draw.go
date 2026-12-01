@@ -1292,6 +1292,27 @@ func (ctx drawContext) drawReplacedbox(box_ bo.ReplacedBoxITF) {
 	}
 
 	ctx.markReplaced(&box.BoxFields) // gopdfgo: obraz elementu to Figure (ADR 0033)
+	// gopdfgo: złożony wzór MathML dostaje tekst do kopiowania i wyszukiwania (ADR 0059)
+	if text := FormulaActualText(box.Element); text != "" {
+		if drawer, ok := ctx.dst.(backend.ActualTextDrawer); ok {
+			// linia bazowa wiersza: rysunek wzoru stoi na niej przesunięty o vertical-align (głębokość
+			// wzoru), a jego własną linią bazową jest dolna krawędź marginesu (inline.go)
+			baseline := drawY + drawHeight
+			if box.Baseline != nil {
+				baseline = box.PositionY + box.Baseline.V()
+				if va := box.Style.GetVerticalAlign(); va.Tag == 0 {
+					baseline += va.Value
+				}
+			}
+			drawer.DrawWithActualText(text, fl(drawX), fl(baseline), fl(drawWidth), fl(box.Style.GetFontSize().Value), func() { ctx.drawReplacedContent(box, sliced, visibleHeight, drawWidth, drawHeight, drawX, drawY) })
+			return
+		}
+	}
+	ctx.drawReplacedContent(box, sliced, visibleHeight, drawWidth, drawHeight, drawX, drawY)
+}
+
+// drawReplacedContent (gopdfgo: wydzielone z drawReplacedbox) rysuje obraz elementu zastępowanego.
+func (ctx drawContext) drawReplacedContent(box *bo.ReplacedBox, sliced bool, visibleHeight pr.MaybeFloat, drawWidth, drawHeight, drawX, drawY pr.Float) {
 	ctx.dst.OnNewStack(func() {
 		if sliced {
 			ctx.clipSlice(fl(box.ContentBoxX()), fl(box.ContentBoxY()), fl(box.Width.V()), fl(visibleHeight.V()))

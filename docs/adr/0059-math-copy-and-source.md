@@ -1,6 +1,6 @@
 # 0059 Wzór do kopiowania i wyszukiwania (`/ActualText`) i MathML wzoru jako plik powiązany (`/AF`)
 
-Status: przyjęta, wdrożenie zaplanowane · 2026-12-01
+Status: przyjęta · 2026-12-01; punkt 1 wdrożony 2026-12-01, punkt 2 zaplanowany
 
 ## Kontekst
 
@@ -79,3 +79,44 @@ Właściciel wybrał 2026-12-01 cztery możliwości:
   znak po znaku daje dopiero punkt 3 (pytanie 30).
 - `gopdfgo` dostaje własny zapis liniowy MathML (kod nowy, pisany ze specyfikacji; wpis w `docs/provenance.md`
   ze źródłami: MathML Core, UTN #28).
+
+## Wdrożenie punktu 1 (2026-12-01)
+
+Zapis liniowy: `htmlpdf/mathlinear.go` (`mathLinear`), test tabelaryczny `TestMathLinear` (29 przypadków),
+`TestMathLinearDeep` i fuzzer `FuzzMathLinear` (lokalnie 60 s, 2 procesy: 1 408 817 wykonań, bez błędów;
+głębokość ogranicza parser HTML do 512 otwartych elementów). Spacja stoi tylko między nazwą z kilku znaków
+a literą albo cyfrą (`sin x`) i po argumencie bez nawiasów (`e^2 x`), bo w UnicodeMath argument indeksu
+trwa, dopóki stoją po nim litery; zmienne jednoliterowe stoją obok siebie (`mc^2`, `ad−bc`).
+
+Odstępstwa od planu, wymuszone przez czytniki (sprawdzone 2026-12-01: poppler 26.10 `pdftotext`, Apple
+PDFKit z macOS 27, czyli silnik Podglądu, przez `PDFDocument.string`, `findString` i
+`PDFPage.selection(from:to:)`, które odpowiada zaznaczeniu myszą):
+
+1. **Niewidoczna warstwa tekstu.** Sam `/ActualText` nad konturami nie wystarcza: poppler przypisuje go
+   tylko znakom tekstu, a ciąg wzoru nie ma żadnego; PDFKit przyjmuje tylko `/ActualText` jednoznakowy
+   i z wieloma znakami zwraca znaki, które stoją pod spodem. Dlatego pod rysunkiem wzoru stoją niewidoczne
+   znaki (tryb 3, ISO 32000-1 § 9.3.6), po jednym na znak zapisu liniowego, równo na szerokości wzoru, na
+   linii bazowej wiersza i w rozmiarze jego pisma. Ich czcionka to Type 3 z pustą procedurą znaku i
+   z `ToUnicode` dającym znaki zapisu (`goweasyprint/pdf/actualtext.go`); kody przydzielane w kolejności
+   rysowania, po 254 na czcionkę, bez kodu 32. Tak robią pliki z OCR; warstwa działa też w czytnikach
+   pomijających `/ActualText` (pdf.js), a `/ActualText` zostaje dla czytników, które go czytają.
+2. **`overflow` zewnętrznego `<svg>`.** Arkusz UA daje `<svg>` w HTML `overflow: hidden`, a silnik nie czyta
+   atrybutu prezentacji `overflow="visible"`, który pisze `gomathgo`. Wzór był więc pudełkiem przycinającym,
+   czyli kontekstem nakładania malowanym po całym tekście strony, i PDFKit odrywał tekst wzoru od wiersza
+   (osobny wiersz w zaznaczeniu). `htmlpdf` przenosi teraz atrybut `overflow` wyniku funkcji do jego stylu
+   (`presentationOverflow`). Skutek uboczny zgodny z zamiarem `gomathgo` i z Chrome: części znaków
+   wystające poza pudełko wzoru nie są już obcinane (na `testdata/math/formulas.html` przy 150 dpi różni
+   się 6 pikseli na krawędziach znaków).
+
+Wynik na `testdata/math/formulas.html` (19 wzorów):
+
+- `pdftotext` i PDFKit zwracają tekst strony z wzorami w miejscu, np. „the circle x^2+y^2=r^2, the index
+  α_i and the fraction (a+b)/c stand on the baseline”; zaznaczenie wiersza w PDFKit obejmuje wzór;
+  wyszukiwanie znajduje `x+y`;
+- veraPDF: PDF/UA-1, PDF/A-2a i PDF/A-3a bez błędów;
+- rozmiar (polecenie `gopdfgo -fonts testdata/fonts`, ta sama strona): bez tagów 19 447 B → 22 350 B
+  (+15%), z tagami 20 008 B → 21 065 B (+5%);
+- dokumenty bez złożonych wzorów nie przechodzą przez nowy kod.
+
+Niesprawdzone: Acrobat Reader (nie ma go na stacji), przeglądarka PDF w Chrome (PDFium) i pdf.js w Firefoksie.
+Do sprawdzenia ręcznie; wynik dopiszemy tutaj.

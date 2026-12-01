@@ -3110,6 +3110,15 @@ zależnością modułu):
       elementu, a nie jest osobnym `Figure`.
 
   W korpusie poza `testdata/math` nie ma `<math>`, więc pozostałe wyniki się nie zmieniają.
+- 2026-12-01, ADR 0059: tekst wzoru do kopiowania i wyszukiwania. Zmienione pliki:
+  - `webrender/backend/graphics.go`: nowe opcjonalne rozszerzenie płótna `ActualTextDrawer`;
+  - `webrender/html/document/draw.go`: `drawReplacedbox` rysuje obraz przez wydzieloną `drawReplacedContent`,
+    a `<svg>` złożonego wzoru (atrybut `gopdfgo:actualtext` elementu `<math>`, `FormulaActualText`
+    w `tags.go`) przez `DrawWithActualText` z linią bazową wiersza i rozmiarem pisma;
+  - `goweasyprint/pdf/actualtext.go` (nowy) i pole `invisible` w `cache` (`pdf.go`): treść oznaczona `/Span`
+    z `/ActualText` i niewidoczna warstwa tekstu (tryb 3) w czcionkach Type 3 z `ToUnicode`.
+
+  Dokumenty bez złożonych wzorów nie przechodzą przez nowy kod, więc ich bajty się nie zmieniają.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

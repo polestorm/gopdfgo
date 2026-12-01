@@ -83,10 +83,15 @@ func replaceMath(node *html.Node, number int, fn MathFunc) {
 	if _, ok := attributeValue(node, "alttext"); !ok && text != "" {
 		node.Attr = append(node.Attr, html.Attribute{Key: "alttext", Val: text})
 	}
+	// zapis liniowy wzoru do kopiowania i wyszukiwania (/ActualText, ADR 0059), liczony przed usunięciem treści
+	if linear := mathLinear(node); linear != "" {
+		node.Attr = append(node.Attr, html.Attribute{Namespace: document.ActualTextNamespace, Key: document.ActualTextKey, Val: linear})
+	}
 	for c := node.FirstChild; c != nil; c = node.FirstChild {
 		node.RemoveChild(c)
 	}
 	node.AppendChild(svg)
+	presentationOverflow(svg)
 	style := "line-height:0"
 	for i, a := range node.Attr {
 		if a.Namespace == "" && a.Key == "style" {
@@ -95,6 +100,27 @@ func replaceMath(node *html.Node, number int, fn MathFunc) {
 		}
 	}
 	node.Attr = append(node.Attr, html.Attribute{Key: "style", Val: style})
+}
+
+// presentationOverflow przenosi atrybut prezentacji overflow elementu <svg> (SVG 2 § 6.5, np.
+// overflow="visible" z gomathgo) do jego stylu, bo silnik nie czyta atrybutów prezentacji zewnętrznego
+// <svg> w HTML, a arkusz UA daje mu overflow: hidden. Bez tego wzór byłby przycinany do swojego pudełka
+// i jako pudełko przycinające tworzyłby kontekst nakładania malowany po całym tekście strony, przez co
+// czytniki PDF (Podgląd macOS) odrywały tekst wzoru od wiersza (ADR 0059).
+func presentationOverflow(svg *html.Node) {
+	value, ok := attributeValue(svg, "overflow")
+	if !ok || strings.TrimSpace(value) == "" {
+		return
+	}
+	declaration := "overflow:" + strings.TrimSpace(value)
+	for i, a := range svg.Attr {
+		if a.Namespace == "" && a.Key == "style" {
+			// atrybut prezentacji ma niższą wagę niż styl w atrybucie, więc stoi przed nim
+			svg.Attr[i].Val = declaration + ";" + a.Val
+			return
+		}
+	}
+	svg.Attr = append(svg.Attr, html.Attribute{Key: "style", Val: declaration})
 }
 
 // singleSVG parsuje wynik funkcji jak treść <body> i zwraca jedyny element <svg>; poza nim wolno tylko

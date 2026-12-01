@@ -114,8 +114,9 @@ with its own layout engine and an HTML converter.
 [^math]: The page [`testdata/math/formulas.html`](testdata/math/formulas.html) printed by the three programs on
     2026-12-01 (ADR 0057; commands in [docs/benchmarks.md](docs/benchmarks.md#mathml-formulas)). gopdfgo takes a
     function that turns `<math>` into SVG (`Options.Math`); the `gopdfgo` command uses gomathgo, and the build
-    tag `nomath` leaves it out. In gopdfgo's PDF a formula is drawn as paths, so its text cannot be selected;
-    a tagged PDF gives it alternative text.
+    tag `nomath` leaves it out. In gopdfgo's PDF a formula is drawn as paths with an invisible text layer, so
+    copying or searching it gives the formula in the linear UnicodeMath notation (`E=mc^2`, `(a+b)/c`, ADR 0059);
+    a tagged PDF also gives it alternative text.
 [^pop]: Stars and forks on 2026-11-24.
 
 ## Examples

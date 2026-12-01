@@ -249,6 +249,14 @@ type CopyDrawer interface {
 	DrawCopyWithOpacity(opacity Fl, group Canvas)
 }
 
+// ActualTextDrawer (gopdfgo) to opcjonalne rozszerzenie Canvas: DrawWithActualText rysuje to, co rysuje
+// draw, jako treść, której tekstem przy kopiowaniu i wyszukiwaniu jest text (złożony wzór MathML, ADR 0059).
+// Tekst stoi na linii bazowej baseline od x na szerokości width, w rozmiarze size, jak tekst wiersza obok,
+// żeby czytniki ustawiały go w tym samym wierszu.
+type ActualTextDrawer interface {
+	DrawWithActualText(text string, x, baseline, width, size Fl, draw func())
+}
+
 // SharedDrawer (gopdfgo) to opcjonalne rozszerzenie Canvas dla treści powtarzanej w dokumencie (obraz
 // SVG w nagłówku każdej strony, ikona w wierszach tabeli). DrawShared rysuje w bieżącym punkcie treść,
 // którą draw maluje na płótnie o prostokącie (0, 0, width, height), przyciętą do tego prostokąta.
