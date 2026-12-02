@@ -137,6 +137,17 @@ func TestWarningForContentBelowPage(t *testing.T) {
 	if result := render(`<img src="cat.png" style="display: block; width: 100px; height: 400px">`); warned(result) {
 		t.Errorf("ostrzeżenie mimo pokrojenia obrazu między strony: %v", result.Warnings)
 	}
+
+	// treść szersza niż strona jest pomniejszona (ADR 0014, tu 1,5 raza): strona mieści wtedy więcej wierszy,
+	// niż wynosi jej niepowiększona wysokość, i żaden z nich nie jest poza stroną (do 2026-12-02 ostrzeżenie
+	// padało na każdej stronie dokumentu z szerokimi wierszami); treść naprawdę poza stroną nadal ostrzega
+	paragraphs := `<div style="width: 390px"></div>` + strings.Repeat("<p>akapit</p>", 30)
+	if result := render(paragraphs); warned(result) || result.Pages < 2 {
+		t.Errorf("pomniejszona treść na %d stronach, ostrzeżenia: %v", result.Pages, result.Warnings)
+	}
+	if result := render(paragraphs + `<div style="position: fixed; top: 900px">niewidoczne</div>`); !warned(result) {
+		t.Errorf("pomniejszona treść: brak ostrzeżenia o treści poza stroną; ostrzeżenia: %v", result.Warnings)
+	}
 }
 
 // Pudełko pozycjonowane bezwzględnie z podanym top albo bottom, leżące poniżej strony, trafia na tę stronę,

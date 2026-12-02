@@ -915,8 +915,15 @@ func (l *layoutContext) updateFootnoteArea() bool {
 //
 // gopdfgo: dodane. Silnik nie umie podzielić każdego pudełka między strony (np. inline-block wyższego niż
 // strona); bez ostrzeżenia taka strata treści była cicha.
+//
+// Treść przeskalowana do szerokości strony (ADR 0014) leży we współrzędnych powiększonego obszaru i jest
+// rysowana w skali 1/PageScale od punktu PageScaleOriginY, więc dolną krawędź strony przeliczamy na te
+// współrzędne; bez tego każdy wiersz poniżej niepowiększonej wysokości strony był zgłaszany, choć widoczny.
 func warnContentBelowPage(page *bo.PageBox, root Box, pageNumber int) {
 	pageBottom := page.MarginHeight() + 1
+	if r := root.Box(); r.PageScale > 1 {
+		pageBottom = r.PageScaleOriginY + (pageBottom-r.PageScaleOriginY)*r.PageScale
+	}
 	var find func(box Box) Box
 	find = func(box_ Box) Box {
 		box := box_.Box()

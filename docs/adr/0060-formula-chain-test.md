@@ -75,10 +75,14 @@ Wsad ujawnił dwie luki w `htmlpdf/mathlinear.go` (ADR 0059), poprawione razem z
 ## Znalezione przy okazji
 
 Ostrzeżenie `content of element <p> lies below the bottom edge of the page` (`warnContentBelowPage`, nasze,
-`internal/webrender/html/layout/layout.go`) padało na każdej stronie trzech druków Sejmu, także bez żadnego
-wzoru. Wskazane wiersze są w PDF dokładnie tyle razy, ile w HTML, więc treść nie ginie: to fałszywy alarm,
-prawdopodobnie pudełko tekstu z akapitu dzielonego między strony, które zostaje na stronie z pozycją poniżej
-jej dołu. Do zbadania osobno; test łańcucha uznaje za błąd tylko ostrzeżenia o wzorach.
+`internal/webrender/html/layout/layout.go`) padało na każdej stronie trzech dokumentów (druki Sejmu 750
+i 979, ECMA-376 Primer), także bez żadnego wzoru, choć wskazane wiersze były widoczne. Przyczyna: te
+dokumenty mają wiersze szersze niż strona, więc treść jest pomniejszona (ADR 0014) i ułożona na obszarze
+powiększonym 1,5 raza, a ostrzeżenie porównywało pozycje w tych współrzędnych z niepowiększoną wysokością
+strony. Poprawione 2026-12-02: dolna krawędź strony jest przeliczana tak samo jak rysowana treść (od
+`PageScaleOriginY` w skali `PageScale`). Wynik: 10, 67 i 275 ostrzeżeń przed poprawką, 0 po niej; test
+w `tests/content_loss_test.go` (`TestWarningForContentBelowPage`) sprawdza oba kierunki przy pomniejszeniu.
+Test łańcucha nadal uznaje za błąd tylko ostrzeżenia o wzorach (obrazy z DOCX nie są podawane).
 
 ## Konsekwencje
 

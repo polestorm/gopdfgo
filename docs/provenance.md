@@ -246,7 +246,8 @@ Wspólne dla obu katalogów:
   `TestInlineBlockWithMargin`, `TestImagesAlt`;
 - `html/layout/layout.go` (`warnContentBelowPage`): ostrzeżenie „treść elementu … leży poniżej dolnej
   krawędzi strony i nie jest widoczna”, gdy tekst albo obraz leży w całości poniżej strony; w źródle taka
-  strata była cicha;
+  strata była cicha. Przy treści pomniejszonej do szerokości strony (ADR 0014) dolna krawędź jest
+  przeliczana na współrzędne powiększonego obszaru (2026-12-02; wcześniej fałszywy alarm na każdej stronie);
 - `html/layout/block.go`, `replaced.go`, `layout.go` (`clipDepth`, `viewportClips`): wewnątrz pudełka
   przycinającego treść nic nie jest krojone ani dzielone między strony, a `overflow` inne niż `visible`
   przeniesione z elementu głównego na obszar strony wyłącza kontynuację wylewającej się treści. Podział bloku
