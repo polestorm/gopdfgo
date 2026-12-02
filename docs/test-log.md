@@ -18,12 +18,14 @@ Runs on the slower Synology NAS count wall-clock time only.
 | `sign.FuzzArchiveInventory` | Apple M4 laptop, local check | 2026-11-30, 60 s | 1 min | 2 | 0.03 | 18 904 | 84 | none |
 | `sign.FuzzArchiveInventory` | M5 Pro (Apple M5 Pro, 15 cores), job `2fd7108` | queued 2026-11-30 23:47 | 2 h planned | 10 | 20 planned | | | |
 | `htmlpdf.FuzzMathLinear` | Apple M4 laptop, local check before commit | 2026-12-01, 60 s | 1 min | 2 | 0.03 | 1 408 817 | 358 | none |
+| `htmlpdf.FuzzMathLinear` | Apple M4 laptop, local check after the space, overline and limits changes (ADR 0060) | 2026-12-02, 60 s | 1 min | 2 | 0.03 | 152 268 | 28 | none |
 
 ### Test corpora
 
 | Date | Commit | Corpus | Result | Raw result |
 |---|---|---|---|---|
 | 2026-12-01 | `d608bb6` | MathML page `testdata/math/formulas.html` against Chrome 158 and folio | same layout as Chrome at 110 dpi except two line-breaking details; folio does not lay out MathML | [`2026-12-01-math.json`](benchmarks/2026-12-01-math.json) |
+| 2026-12-02 | `c02b8ac` + this round | formula chain DOCX → godocxgo → gomdgo → gomathgo → gopdfgo (`tools/chain`, ADR 0060): built-in input (4 files, 12 formulas) and the public sets of godocxgo (3000 DOCX files, 74 with formulas, 352 formulas) | built-in: all pass, veraPDF PDF/UA-1 and PDF/A-3a clean; public sets: 73 of 74 files pass, `equation.docx` keeps 2 formulas as text (U+3016 from Word's linear notation, reported to godocxgo); 34 damaged files rejected by godocxgo | [ADR 0060](adr/0060-formula-chain-test.md) |
 
 ## v0.1.1 — 2026-11-26, `5de1cdb`
 

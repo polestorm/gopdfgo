@@ -12,8 +12,8 @@ github.com/go-text/typesetting-utils v0.0.0-20260922124329-7d4869a3934e h1:ARqql
 github.com/go-text/typesetting-utils v0.0.0-20260922124329-7d4869a3934e/go.mod h1:3/62I4La/HBRX9TcTpBj4eipLiwzf+vhI+7whTc9V7o=
 github.com/hhrutter/lzw v1.0.0 h1:laL89Llp86W3rRs83LvKbwYRx6INE8gDn0XNb1oXtm0=
 github.com/hhrutter/lzw v1.0.0/go.mod h1:2HC6DJSn/n6iAZfgM3Pg+cP1KxeWc3ezG8bBqW5+WEo=
-github.com/polestorm/gomathgo v0.0.0-20261130222234-c2534e37a14b h1:nleCn46SAXn7BE/nMuUgHseeSMhhn/C5zPsPjx/ZvtE=
-github.com/polestorm/gomathgo v0.0.0-20261130222234-c2534e37a14b/go.mod h1:Q90Sj/ZCeASst7ABlEdat3Akl3pcEzYsuAXdXGRYnjM=
+github.com/polestorm/gomathgo v0.0.0-20261201194215-b46580bf633d h1:XilZnTO/PR7EMJIi9Tzt524Ys/mmrzXlp3CQcG9qlyQ=
+github.com/polestorm/gomathgo v0.0.0-20261201194215-b46580bf633d/go.mod h1:Q90Sj/ZCeASst7ABlEdat3Akl3pcEzYsuAXdXGRYnjM=
 github.com/yuin/goldmark v1.4.13/go.mod h1:6yULJ656Px+3vBD8DxQVa3kxgyrAnzto9xy5taEt/CY=
 golang.org/x/crypto v0.0.0-20190308221718-c2843e01d9a2/go.mod h1:djNgcEr1/C05ACkg1iLfiJU5Ep61QUkGW8qpdssI0+w=
 golang.org/x/crypto v0.0.0-20210921155107-089bfa567519/go.mod h1:GvvjBRRGRdwPK5ydBHafDWAxML/pGHZbMvKqRZ5+Abc=

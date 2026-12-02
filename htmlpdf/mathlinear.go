@@ -246,6 +246,9 @@ func largeOperator(n *html.Node) bool {
 	n = unwrap(n)
 	switch {
 	case mathElement(n, "mo"):
+		if v, ok := attributeValue(n, "movablelimits"); ok && strings.EqualFold(strings.TrimSpace(v), "true") {
+			return true // granice pod i nad operatorem („lim”, „max” jako <mo>)
+		}
 		t := tokenText(n)
 		r, size := utf8.DecodeRuneInString(t)
 		return size == len(t) && (r >= 0x2200 && r <= 0x22FF || r >= 0x2A00 && r <= 0x2AFF) && r != '='
@@ -381,8 +384,46 @@ func (w *linearWriter) node(n *html.Node) {
 		w.children(n)
 		w.raw(")")
 	default: // math, mrow, mstyle, mpadded, merror i elementy nieznane: treść kolejno
+		if mark := ruleMark(n); mark != "" {
+			if len(kids) == 1 && simple(kids[0]) {
+				w.node(kids[0])
+			} else {
+				w.raw("(")
+				w.children(n)
+				w.raw(")")
+			}
+			w.raw(mark)
+			return
+		}
 		w.children(n)
 	}
+}
+
+// ruleMark: kreska nad albo pod grupą narysowana obramowaniem CSS (tak gomathgo zapisuje \overline, bo
+// MathML Core nie ma menclose) daje w zapisie liniowym to samo co <mover> z ¯ albo
+// <munder> z _ („y┴¯”).
+func ruleMark(n *html.Node) string {
+	style, _ := attributeValue(n, "style")
+	style = strings.ToLower(style)
+	switch {
+	case ruleSide(style, "border-top"):
+		return "┴¯"
+	case ruleSide(style, "border-bottom"):
+		return "┬_"
+	}
+	return ""
+}
+
+// ruleSide: deklaracja style rysuje kreskę po danej stronie (border-top: 0.05em solid; nie none ani hidden).
+func ruleSide(style, property string) bool {
+	for _, decl := range strings.Split(style, ";") {
+		name, value, ok := strings.Cut(decl, ":")
+		if !ok || strings.TrimSpace(name) != property {
+			continue
+		}
+		return strings.Contains(value, "solid") || strings.Contains(value, "double")
+	}
+	return false
 }
 
 // multiscripts: podstawa, pary indeksów po niej, <mprescripts/> i pary indeksów przed nią

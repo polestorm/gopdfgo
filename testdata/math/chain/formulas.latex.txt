@@ -1,0 +1,10 @@
+E=mc^{2}
+x=\frac{-b\pm\sqrt{b^{2}-4ac}}{2a}
+\sum_{k=1}^{n}k=\frac{n\left(n+1\right)}{2}
+\int_{0}^{\infty}e^{-x^{2}}dx=\frac{\sqrt{\pi}}{2}
+A=\begin{pmatrix} a & b \\
+c & d \end{pmatrix}
+{\left(x+a\right)}^{n}=\sum_{k=0}^{n}\binom{n}{k}x^{k}a^{n-k}
+\lim_{x\rightarrow0}\frac{\sin x}{x}=1
+\sqrt[3]{x}+x_{i}^{2}+\overline{y}
+e^{x}=1+x+\ldots,\ \ -\infty< x< \infty

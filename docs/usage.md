@@ -165,6 +165,15 @@ allows only PDF/A files to be embedded, so there the MathML is left out.
 The `gopdfgo` command does this by default. `go build -tags nomath ./cmd/gopdfgo` leaves the adapter out:
 the program is 1.3 MB smaller and formulas are shown as text.
 
+A displayed formula has no margin of its own (MathML Core, as in browsers), so formulas on consecutive lines
+touch. HTML made from Markdown, for example from a Word document through
+[godocxgo](https://github.com/polestorm/godocxgo) and [gomdgo](https://github.com/polestorm/gomdgo), has lost
+the paragraph spacing of the source; give the page `math[display=block] { margin: .6em 0 }`.
+
+The whole chain from DOCX with Office Math to PDF (godocxgo → gomdgo with gomathgo → gopdfgo with gomathgo) is
+tested by the separate module `tools/chain` (ADR 0060): every formula must reach the PDF as a `Formula` with
+copyable text and its MathML, without warnings, and pass veraPDF (PDF/UA-1, PDF/A-3a).
+
 ## Command line
 
 ```

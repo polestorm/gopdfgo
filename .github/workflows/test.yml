@@ -36,3 +36,6 @@ jobs:
           go-version-file: go.mod
       - run: brew install poppler
       - run: go test -timeout 60m ./htmlpdf/... ./sign/... ./cmd/... ./tests/
+      - name: formula chain DOCX → Markdown → HTML → PDF (ADR 0060)
+        working-directory: tools/chain
+        run: go test -timeout 30m ./...
