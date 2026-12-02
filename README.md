@@ -140,6 +140,8 @@ Pages printed by gopdfgo from the test corpus ([`testdata/documents`](testdata/d
 
 ## Status
 
+Requires Go 1.26 or newer (every release so far, from v0.1.0, already did).
+
 Early, but complete for its purpose: it prints the business documents it was built for, page for page like
 Chromium, and passes the W3C tests listed above. Before 1.0 the API may still change. What is supported and what
 is not: [`docs/usage.md`](docs/usage.md#what-is-supported); remaining differences from Chromium and their reasons:
