@@ -19,6 +19,9 @@ Runs on the slower Synology NAS count wall-clock time only.
 | `sign.FuzzArchiveInventory` | M5 Pro (Apple M5 Pro, 15 cores), job `2fd7108` | queued 2026-11-30 23:47 | 2 h planned | 10 | 20 planned | | | |
 | `htmlpdf.FuzzMathLinear` | Apple M4 laptop, local check before commit | 2026-12-01, 60 s | 1 min | 2 | 0.03 | 1 408 817 | 358 | none |
 | `htmlpdf.FuzzMathLinear` | Apple M4 laptop, local check after the space, overline and limits changes (ADR 0060) | 2026-12-02, 60 s | 1 min | 2 | 0.03 | 152 268 | 28 | none |
+| `sign.FuzzArchiveInventory` | M5 Pro (Apple M5 Pro, 15 cores), job `2fd7108` | 2026-12-03 10:50 – 12:50 | 2 h | 10 | 20.0 | 316 561 704 | 1 710 | none |
+| `htmlpdf.FuzzMathLinear` | M5 Pro (Apple M5 Pro, 15 cores), job `ded9bec` | 2026-12-04 21:41 – 23:41 | 2 h | 12 | 24.0 | 949 647 283 | 2 406 | none |
+| `sign.FuzzArchiveInventory` | M6 (Apple M6, 12 cores), job `gopdfgo-ded9bec` (commit `ded9bec`) | 2026-12-11 08:00 – 12:00 | 4 h | 6 | 24.0 | 417 037 147 | 1 724 | none |
 
 ### Test corpora
 
