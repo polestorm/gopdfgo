@@ -21,7 +21,7 @@ input, fonts and stylesheets for every engine); method, commands and raw results
 | | Chromium | folio | gopdfgo |
 |---|---|---|---|
 | Installed size | about 460 MB on Linux plus system libraries (2.2 GB as a macOS app) | 11.7 MB command-line binary (`go build`, macOS arm64) | 22.0 MB command-line binary (`go build`, macOS arm64, 2026-12-01; 1.3 MB of it is the MathML typesetter gomathgo with its font, which `-tags nomath` leaves out, ADR 0057) |
-| Dependencies | system libraries (fonts, NSS, graphics), a writable home directory, a browser process to manage | 3 Go modules (`golang.org/x/image`, `x/net`, `x/text`) | 8 Go modules, all pure Go (go-text, benoitkugler/pdf, `golang.org/x/*`, gomathgo in the command only); no network code |
+| Dependencies | system libraries (fonts, NSS, graphics), a writable home directory, a browser process to manage | 3 Go modules (`golang.org/x/image`, `x/net`, `x/text`) | 5 Go modules, all pure Go (go-text, `golang.org/x/*`, gomathgo in the command only; `go version -m`, 2026-12-17); no network code |
 | cgo / external processes | separate browser process | no / no | no / no |
 | Use from Go | through DevTools (e.g. chromedp) or a subprocess | library call | library call or command line |
 

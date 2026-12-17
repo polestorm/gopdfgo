@@ -7,17 +7,16 @@ include this file (or equivalent notices) together with LICENSE and NOTICE.
 Contents
   1. webrender (internal/webrender)                 BSD-3-Clause
   2. go-weasyprint (internal/goweasyprint)          BSD-3-Clause
-  3. pdf (internal/pdflib, github.com/benoitkugler/pdf)  MIT
-  4. pstokenizer (github.com/benoitkugler/pstokenizer)   MIT
-  5. go-text/typesetting                            BSD-3-Clause (chosen of Unlicense OR BSD-3-Clause)
-  6. Go standard library, golang.org/x/image, golang.org/x/net,
-     golang.org/x/text, github.com/hhrutter/lzw     BSD-3-Clause (The Go Authors)
-  7. Hyphenation patterns (internal/webrender/text/hyphen/dictionaries)
+  3. pdf (internal/pdflib, from github.com/benoitkugler/pdf)  MIT
+  4. go-text/typesetting                            BSD-3-Clause (chosen of Unlicense OR BSD-3-Clause)
+  5. Go standard library, golang.org/x/image, golang.org/x/net,
+     golang.org/x/text                              BSD-3-Clause (The Go Authors)
+  6. Hyphenation patterns (internal/webrender/text/hyphen/dictionaries)
      from hyph-utf8: MIT, BSD, Unlicense or FSF all-permissive;
      authors and full license text at the top of each .dic file
-  8. gomathgo (github.com/polestorm/gomathgo), only in the gopdfgo
+  7. gomathgo (github.com/polestorm/gomathgo), only in the gopdfgo
      command built without the nomath tag            Apache-2.0
-  9. STIX Two Math typeface, part of gomathgo, same condition  SIL OFL 1.1
+  8. STIX Two Math typeface, part of gomathgo, same condition  SIL OFL 1.1
 
 webrender and go-weasyprint are Go ports of WeasyPrint
 (https://weasyprint.org, BSD-3-Clause, Copyright Kozea and contributors).
@@ -91,7 +90,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-3. pdf (github.com/benoitkugler/pdf)
+3. pdf (internal/pdflib, from github.com/benoitkugler/pdf)
 ================================================================================
 
 MIT License
@@ -116,32 +115,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ================================================================================
-4. pstokenizer
-================================================================================
-
-MIT License
-
-Copyright (c) 2021 Benoit Kugler
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-================================================================================
-5. go-text/typesetting
+4. go-text/typesetting
 ================================================================================
 
 This project is provided under the terms of the UNLICENSE or
@@ -201,7 +175,7 @@ For more information, please refer to <https://unlicense.org/>
 ---
 
 ================================================================================
-6. Go standard library, golang.org/x/{image,net,text}, github.com/hhrutter/lzw
+5. Go standard library, golang.org/x/{image,net,text}
 ================================================================================
 
 Copyright 2009 The Go Authors.
@@ -233,7 +207,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-7. Hyphenation patterns (hyph-utf8, https://github.com/hyphenation/tex-hyphen)
+6. Hyphenation patterns (hyph-utf8, https://github.com/hyphenation/tex-hyphen)
 ================================================================================
 
 Hyphenation patterns from hyph-utf8 (https://github.com/hyphenation/tex-hyphen).
@@ -266,7 +240,7 @@ dictionaries/te.dic (hyph-te): Copyright (C) 2016 Santhosh Thottingal; licence: 
 dictionaries/uk.dic (hyph-uk): Copyright (C) 1998-2001 Maksym Polyakov; licence: MIT
 
 ================================================================================
-8. gomathgo (https://github.com/polestorm/gomathgo)
+7. gomathgo (https://github.com/polestorm/gomathgo)
 ================================================================================
 
 Copyright 2026 Michał Głębowski. Licensed under the Apache License, Version 2.0,
@@ -275,7 +249,7 @@ typeset MathML formulas as SVG (ADR 0057); the htmlpdf package does not
 import it, and `go build -tags nomath ./cmd/gopdfgo` leaves it out.
 
 ================================================================================
-9. STIX Two Math, version 2.13 b171
+8. STIX Two Math, version 2.13 b171
 ================================================================================
 
 The file STIXTwoMath-Regular.otf of https://github.com/stipub/stixfonts (tag

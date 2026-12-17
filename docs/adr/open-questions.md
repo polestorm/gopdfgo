@@ -285,3 +285,10 @@ Warianty, w kolejności kosztu:
 
 Propozycja: 1 od razu, 2 jako następny krok (zysk dla dwóch modułów rodziny), 3–5 według potrzeb odbiorców.
 Moduły `golang.org/x/*` (zespół Go) można uznać za dopuszczalny wyjątek do czasu wariantów 3 i 5.
+
+Dopisek 2026-12-17 (wariant 2 zrobiony, ADR 0062): pomiar `deadcode` pokazał, że `benoitkugler/pdf`,
+`pstokenizer` i `hhrutter/lzw` służyły tylko martwej ścieżce odczytu PDF; usunięta, bez nowego modułu rodziny
+i bez odtwarzania tabel kodowań. Wariant 2 w brzmieniu wyżej (moduł fontów i filtrów wspólny z `gopdfreadgo`)
+jest nieaktualny dla `gopdfgo`. **Otwarte znalezisko:** pliki szyfrowane RC4 z `internal/pdflib/model` nie
+otwierają się hasłem właściciela w popplerze ani w Ghostscripcie (dawny czytnik `benoitkugler/pdf` je przyjmował).
+Szyfrowanie nie jest w API; naprawić albo usunąć, gdy będzie potrzebne (np. przy ochronie PDF hasłem).

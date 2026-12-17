@@ -7,7 +7,7 @@ w `testdata/THIRD_PARTY.md`. Nagłówki autorów i pliki licencji w przejętych 
 |---|---|---|---|
 | `internal/webrender/` | https://github.com/benoitkugler/webrender | `6e769b1` (2026-10-01) | BSD-3-Clause, `internal/webrender/LICENSE` |
 | `internal/goweasyprint/` | https://github.com/benoitkugler/go-weasyprint | `e4c9509` (2026-10-01) | BSD-3-Clause, `internal/goweasyprint/LICENSE` |
-| `internal/pdflib/` | https://github.com/benoitkugler/pdf, pakiety `model`, `contentstream`, `fonts`, `fonts/cmaps`, `fonts/standardfonts` | wersja `v0.0.15` | MIT, `internal/pdflib/LICENSE` |
+| `internal/pdflib/` | https://github.com/benoitkugler/pdf, pakiety `model`, `contentstream`, `fonts` (`fonts/cmaps` i `fonts/standardfonts` usunięte 2026-12-17, ADR 0062) | wersja `v0.0.15` | MIT, `internal/pdflib/LICENSE` |
 
 ## Zmiany względem źródła
 
@@ -3036,8 +3036,16 @@ Wspólne dla obu katalogów:
   dodawane za odnośnikami strony w obu drogach rysowania; w PDF z tagami widżet należy do elementu
   struktury pola. Bez atrybutu wynik bajt w bajt ten sam (`bench/verify/w3cbytes.py`).
 
-`internal/pdflib/` (kopia pięciu pakietów, które dzielą typy `model`; pozostałe pakiety biblioteki zostają
-zależnością modułu):
+`internal/pdflib/` (kopia pięciu pakietów, które dzielą typy `model`; od 2026-12-17 trzech, a biblioteka
+`benoitkugler/pdf` nie jest już zależnością modułu, ADR 0062):
+
+- 2026-12-17, ADR 0062: usunięte pakiety `fonts/cmaps` i `fonts/standardfonts` (z generatorem i metrykami 14 fontów
+  standardowych), plik `fonts/encoding.go` i wszystko w `fonts/fonts.go` poza typami `TextSpaced`, `BuiltFont`
+  i `Font`; z `model/streams.go` dekodowanie filtrów (`Filter.DecodeReader`, `Filters.DecodeReader`,
+  `Stream.Decode`), z `model/pages.go` `PageObject.DecodeAllContents`. Wszystko to była ścieżka odczytu cudzych
+  PDF-ów, nieosiągalna z `htmlpdf` i `cmd/` (`deadcode`, 2026-12-17). Testy, które czytały wynik
+  czytnikiem `benoitkugler/pdf`, sprawdzają go teraz `pdfinfo` z popplera (czarna skrzynka) albo własnym
+  dekoderem ciągu tekstowego PDF (`goweasyprint/pdf/pdf_test.go`); test `TestKerning` bez asercji usunięty;
 
 - `model/pages.go` (`PageObject` zapis, nowe `PageTree.inheritsResources`), 2026-11-22: strona bez zasobów
   i bez przodka z zasobami dostaje pusty słownik `/Resources <<>>` (ISO 32000-1 § 7.7.3.3, tabela 30: klucz
@@ -3137,15 +3145,11 @@ zależnością modułu):
 
 ## Zależności modułu
 
-Z `go.mod`, licencje z plików `LICENSE` w pamięci modułów (sprawdzone 2026-11-20); pełne teksty w `docs/third-party-notices.txt` (ADR 0025):
+Z `go.mod`, licencje z plików `LICENSE` w pamięci modułów (sprawdzone 2026-11-20; `benoitkugler/pdf`, `pstokenizer`, `hhrutter/lzw` i `textlayout` usunięte 2026-12-17, ADR 0062); pełne teksty w `docs/third-party-notices.txt` (ADR 0025):
 
 | Moduł | Licencja | Użycie |
 |---|---|---|
 | `github.com/go-text/typesetting` | BSD-3-Clause / Unlicense (plik `LICENSE` modułu) | kształtowanie tekstu, fonty |
-| `github.com/benoitkugler/pdf` | MIT | zapis PDF (tymczasowo, do wymiany wg ADR 0002) |
-| `github.com/benoitkugler/pstokenizer` | MIT | pośrednie przez `benoitkugler/pdf` |
-| `github.com/hhrutter/lzw` | BSD-3-Clause (The Go Authors) | pośrednie przez `benoitkugler/pdf` |
-| `github.com/benoitkugler/textlayout` | MIT | tylko w testach (`html/layout/layout_fonts_test.go`) |
 | `golang.org/x/{image,net,text}` | BSD-3-Clause | obrazy, parser HTML, kodowania |
 | `github.com/polestorm/gomathgo` | Apache-2.0; czcionka STIX Two Math w pakiecie `fonts/stixtwo`: OFL-1.1 | tylko polecenie `gopdfgo` (adapter wzorów, bez znacznika `nomath`) i testy; od 2026-12-01, ADR 0057 |
 

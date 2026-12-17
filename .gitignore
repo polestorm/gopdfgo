@@ -10,3 +10,4 @@ font_index_*.cache
 !/.claude/CLAUDE.md
 /testdata/books/pride-and-prejudice/
 __pycache__/
+/gopdfgo

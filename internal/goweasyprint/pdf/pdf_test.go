@@ -13,10 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf16"
 
-	upstreammodel "github.com/benoitkugler/pdf/model"
-	"github.com/benoitkugler/pdf/reader"
-	pdfParser "github.com/benoitkugler/pdf/reader/parser"
 	"github.com/polestorm/gopdfgo/internal/pdflib/model"
 	"github.com/polestorm/gopdfgo/internal/webrender/backend"
 	"github.com/polestorm/gopdfgo/internal/webrender/css/parser"
@@ -173,14 +171,8 @@ func TestBookmarks3(t *testing.T) {
 	pdf := htmlToBytes(t, "<h1>a nbsp…</h1>")
 	titles := findRE("/Title \\((.*)\\)", pdf)
 
-	o, err := pdfParser.ParseObject([]byte("(" + titles[0] + ")"))
-	tu.AssertNoErr(t, err)
-	title, ok := upstreammodel.IsString(o)
-	if !ok {
-		t.Fatalf("unexpected title %v", o)
-	}
-	if reader.DecodeTextString(title) != "a nbsp…" {
-		t.Fatalf("unexpected title %s", title)
+	if title := decodeTextString(unescapeLiteral(titles[0])); title != "a nbsp…" {
+		t.Fatalf("unexpected title %q", title)
 	}
 }
 
@@ -1029,4 +1021,59 @@ func TestBleed(t *testing.T) {
 			t.Fatalf("unexpected /TrimBox %v", page.TrimBox)
 		}
 	}
+}
+
+// unescapeLiteral rozwija sekwencje ucieczki ciągu dosłownego PDF (ISO 32000-1, 7.3.4.2).
+func unescapeLiteral(s string) []byte {
+	var out []byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c != '\\' || i+1 == len(s) {
+			out = append(out, c)
+			continue
+		}
+		i++
+		switch c = s[i]; c {
+		case 'n':
+			out = append(out, '\n')
+		case 'r':
+			out = append(out, '\r')
+		case 't':
+			out = append(out, '\t')
+		case 'b':
+			out = append(out, '\b')
+		case 'f':
+			out = append(out, '\f')
+		case '\r', '\n': // koniec wiersza po ukośniku nie należy do ciągu
+			if c == '\r' && i+1 < len(s) && s[i+1] == '\n' {
+				i++
+			}
+		default:
+			if c < '0' || c > '7' {
+				out = append(out, c) // \( \) \\ oraz ukośnik przed innym znakiem
+				continue
+			}
+			v := 0
+			for n := 0; n < 3 && i < len(s) && s[i] >= '0' && s[i] <= '7'; n++ {
+				v = v*8 + int(s[i]-'0')
+				i++
+			}
+			i--
+			out = append(out, byte(v))
+		}
+	}
+	return out
+}
+
+// decodeTextString dekoduje ciąg tekstowy PDF (ISO 32000-1, 7.9.2.2): UTF-16BE ze znacznikiem kolejności
+// bajtów albo PDFDocEncoding.
+func decodeTextString(b []byte) string {
+	if len(b) >= 2 && b[0] == 0xFE && b[1] == 0xFF {
+		u := make([]uint16, 0, len(b)/2)
+		for i := 2; i+1 < len(b); i += 2 {
+			u = append(u, uint16(b[i])<<8|uint16(b[i+1]))
+		}
+		return string(utf16.Decode(u))
+	}
+	return model.PdfDocEncodingToString(b)
 }

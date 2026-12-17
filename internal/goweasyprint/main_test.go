@@ -5,10 +5,10 @@ import (
 	"io"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
-	"github.com/benoitkugler/pdf/reader/file"
 	ot "github.com/go-text/typesetting/font/opentype"
 	"github.com/polestorm/gopdfgo/internal/goweasyprint/pdf/test"
 	"github.com/polestorm/gopdfgo/internal/webrender/logger"
@@ -25,6 +25,18 @@ func init() {
 	fontconfig, err = test.LoadTestFontConfig("pdf/test/")
 	if err != nil {
 		log.Fatalf("creating font configuration: %s", err)
+	}
+}
+
+// assertReadable sprawdza plik pdfinfo z popplera (czarna skrzynka, ROADIE „I”, pytanie 31);
+// bez popplera test jest pomijany, jak testy w tests/.
+func assertReadable(t *testing.T, path string) {
+	t.Helper()
+	if _, err := exec.LookPath("pdfinfo"); err != nil {
+		t.Skip("pdfinfo (poppler) not installed")
+	}
+	if out, err := exec.Command("pdfinfo", path).CombinedOutput(); err != nil {
+		t.Fatalf("pdfinfo %s: %v\n%s", path, err, out)
 	}
 }
 
@@ -56,10 +68,7 @@ func TestRealPage(t *testing.T) {
 
 	f.Close()
 
-	_, err = file.ReadFile(path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assertReadable(t, path)
 }
 
 func TestSVGMask(t *testing.T) {
@@ -97,10 +106,7 @@ func TestSVGMask(t *testing.T) {
 
 	f.Close()
 
-	_, err = file.ReadFile(path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assertReadable(t, path)
 }
 
 func TestSVGText(t *testing.T) {
@@ -139,10 +145,7 @@ func TestSVGText(t *testing.T) {
 
 	f.Close()
 
-	_, err = file.ReadFile(path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assertReadable(t, path)
 }
 
 func TestSVGGradient(t *testing.T) {
@@ -177,10 +180,7 @@ func TestSVGGradient(t *testing.T) {
 
 	f.Close()
 
-	_, err = file.ReadFile(path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	assertReadable(t, path)
 }
 
 func TestFixUpstreamFont(t *testing.T) {

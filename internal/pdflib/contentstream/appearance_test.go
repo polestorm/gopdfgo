@@ -1,11 +1,8 @@
 package contentstream
 
 import (
-	"fmt"
 	"testing"
 
-	"github.com/polestorm/gopdfgo/internal/pdflib/fonts"
-	"github.com/polestorm/gopdfgo/internal/pdflib/fonts/standardfonts"
 	"github.com/polestorm/gopdfgo/internal/pdflib/model"
 )
 
@@ -14,45 +11,6 @@ func (ap GraphicStream) toPageObject() *model.PageObject {
 	var page model.PageObject
 	ap.ApplyToPageObject(&page, false)
 	return &page
-}
-
-func TestKerning(t *testing.T) {
-	fontDict := model.FontDict{Subtype: standardfonts.Helvetica.WesternType1Font()}
-	font, err := fonts.BuildFont(&fontDict)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	enc := func(s string) []byte { return font.Encode([]rune(s)) }
-	a := newAp(400, 400)
-	a.SetFontAndSize(font, 12)
-	a.BeginText()
-	// a.ShowText("ceci est un test avec des è)=àéà=é")
-	a.Ops(OpShowSpaceText{Texts: []fonts.TextSpaced{
-		{CharCodes: enc("aaaaa"), SpaceSubtractedAfter: -400},
-		{CharCodes: enc("bbbbb"), SpaceSubtractedAfter: 200},
-		{CharCodes: enc("ccccc"), SpaceSubtractedAfter: 0},
-		{CharCodes: enc("ddddd")},
-	}})
-	a.Ops(OpTextNextLine{})
-	a.MoveText(0, 40)
-	a.Ops(OpShowSpaceText{Texts: []fonts.TextSpaced{
-		{CharCodes: enc("éaaaa"), SpaceSubtractedAfter: -400},
-		{CharCodes: enc("bbbbb"), SpaceSubtractedAfter: 200},
-		{CharCodes: enc("cccccddddd")},
-	}})
-	a.EndText()
-	var doc model.Document
-
-	fmt.Println(font.Encode([]rune("éaaaa")))
-
-	doc.Catalog.Pages.Kids = []model.PageNode{
-		a.toPageObject(),
-	}
-	err = doc.WriteFile("test/kerning.pdf", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestImages(t *testing.T) {

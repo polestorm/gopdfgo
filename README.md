@@ -44,7 +44,7 @@ with its own layout engine and an HTML converter.
 | | gopdfgo | Chromium 158 | folio |
 |---|:---:|:---:|:---:|
 | Approach | WeasyPrint's layout model ported to Go, extended | a web browser printing a page | own layout engine in Go |
-| Dependencies[^deps] | 8 Go modules | a browser process and system libraries | 3 Go modules 🥇 |
+| Dependencies[^deps] | 5 Go modules | a browser process and system libraries | 3 Go modules 🥇 |
 | Program size[^size] | 22.0 MB | about 460 MB on Linux | 11.7 MB 🥇 |
 | Invoice, 3 pages[^bench] | 42 ms | 563 ms | 24 ms 🥇 |
 | Book, 255 pages | 1.1 s | 2.2 s | 0.49 s 🥇 |
@@ -81,9 +81,10 @@ with its own layout engine and an HTML converter.
 | License | Apache 2.0 | BSD-3-Clause | Apache 2.0 |
 | GitHub popularity[^pop] | new | Chromium itself | 884 stars, 61 forks |
 
-[^deps]: Go modules the program needs (`go version -m`). gopdfgo: go-text (shaping), benoitkugler/pdf and
-    pstokenizer (PDF writing), hhrutter/lzw, three `golang.org/x` modules and gomathgo (formulas, only in the
-    command; the build tag `nomath` leaves it out); all pure Go.
+[^deps]: Go modules the program needs (`go version -m` on `go build ./cmd/gopdfgo`, 2026-12-17). gopdfgo:
+    go-text (shaping), three `golang.org/x` modules and gomathgo (formulas, only in the command; the build tag
+    `nomath` leaves it out); all pure Go. Three more modules (benoitkugler/pdf, pstokenizer, hhrutter/lzw) were
+    dropped on 2026-12-17: the code that needed them only read existing PDF files (ADR 0062).
 [^size]: The command-line program as built by `go build` on macOS arm64 on 2026-12-01 (16.4 and 8.1 MB without
     the symbol table; `tools/bench/sizes.sh`, folio at commit `29bca95`). 1.3 MB of gopdfgo is the formula
     typesetter with its font, which the build tag `nomath` leaves out. Chromium: the browser directory on a
