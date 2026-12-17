@@ -2,8 +2,8 @@ github.com/go-text/typesetting v0.3.6-0.20261001104650-7f66441ebcc8 h1:md4+TPwwG
 github.com/go-text/typesetting v0.3.6-0.20261001104650-7f66441ebcc8/go.mod h1:3pas/YiO4XBAhjF5UaNVRiY1hQJtKt2XbaiqaHNbzRk=
 github.com/go-text/typesetting-utils v0.0.0-20260922124329-7d4869a3934e h1:ARqqlg1JI1oiFHTGKXqh08omHnZuPrMcwtrEGELOW/E=
 github.com/go-text/typesetting-utils v0.0.0-20260922124329-7d4869a3934e/go.mod h1:3/62I4La/HBRX9TcTpBj4eipLiwzf+vhI+7whTc9V7o=
-github.com/polestorm/godocxgo v0.0.0-20261201203625-c2b0f54d3ce7 h1:77ipJo3HkrsPCQ9JPFdZb35vomR/VQAQcqBqjLtKVHE=
-github.com/polestorm/godocxgo v0.0.0-20261201203625-c2b0f54d3ce7/go.mod h1:IIae+++481DXwroBc8ht+0Vdxn48VIQt9rNLwZH8Qt4=
+github.com/polestorm/godocxgo v0.1.0 h1:LKE7if2tC1uH3YBNIXb12vFdLTdiNBLp9oXCCqxByj4=
+github.com/polestorm/godocxgo v0.1.0/go.mod h1:IIae+++481DXwroBc8ht+0Vdxn48VIQt9rNLwZH8Qt4=
 github.com/polestorm/gomathgo v0.1.0 h1:jnf6ddq+Iio6XLy/u6+LAqefy35xj/0KP9SWTsF3ZGI=
 github.com/polestorm/gomathgo v0.1.0/go.mod h1:mpIDq1w7yZVoyzkhulNoMcpjuTZC0/Vrh5nZbLurEGQ=
 github.com/polestorm/gomdgo v0.1.2-0.20261201213512-8a86fc829ec8 h1:cJ9XQF1YfqbrWQ5s9H+LlKhip6ssyQlzjLuczdwUG5s=

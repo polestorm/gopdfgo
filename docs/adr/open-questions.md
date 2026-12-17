@@ -299,3 +299,5 @@ tylko `go.mod` z `go 1.26`, CI i dokumenty), więc wystarczył v0.1.0, a nie v0.
 `testdata/math` dają PDF identyczny bajt w bajt. TIFF zostaje (decyzja właściciela: mały zysk, `x/image` i tak
 zostaje przez `fixed`). Otwarte w wariancie 1: `go-text/typesetting` na pseudo-wersji; w `tools/chain` także
 `godocxgo` i `gomdgo` na pseudo-wersjach, do ich wydań z wzorami (ADR 0060).
+Tego samego dnia `tools/chain` przeszedł na podpisany `godocxgo` v0.1.0 (zawiera przypięty wcześniej `c2b0f54`;
+test łańcucha przechodzi). Zostaje `gomdgo`: wzory są dopiero w niewydanym v0.2.0, które czeka na K5 w `gomdgo`.
