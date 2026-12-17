@@ -303,3 +303,8 @@ Tego samego dnia `tools/chain` przeszedł na podpisany `godocxgo` v0.1.0 (zawier
 test łańcucha przechodzi). Potem `gomdgo` v0.2.0 (wydane 2026-12-17 po K5 na `8bf5046`) zastąpiło pseudo-wersję `8a86fc8`; test łańcucha
 przechodzi. Wszystkie moduły rodziny w `gopdfgo` są teraz na podpisanych tagach. Z wariantu 1 zostaje
 `go-text/typesetting` na pseudo-wersji.
+Sprawdzone 2026-12-17: najnowsze wydanie `go-text/typesetting` to v0.3.5 (2026-09-04); przypięty commit `7f66441`
+(2026-10-01) jest późniejszy, a z v0.3.5 biblioteka się nie buduje: brakuje `ot.WriteOpentype`, z którego
+korzystają podzbiory fontów (`internal/goweasyprint/pdf/text_font_subset.go`, `internal/systemfonts`). Czekamy
+na v0.3.6 albo nowszą wersję i wtedy przechodzimy na tag. To zależność spoza rodziny, więc reguła o tagach
+rodziny jej nie obejmuje, ale wymaga przypięcia, które już jest.
