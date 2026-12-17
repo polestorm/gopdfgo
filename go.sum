@@ -2,8 +2,8 @@ github.com/go-text/typesetting v0.3.6-0.20261001104650-7f66441ebcc8 h1:md4+TPwwG
 github.com/go-text/typesetting v0.3.6-0.20261001104650-7f66441ebcc8/go.mod h1:3pas/YiO4XBAhjF5UaNVRiY1hQJtKt2XbaiqaHNbzRk=
 github.com/go-text/typesetting-utils v0.0.0-20260922124329-7d4869a3934e h1:ARqqlg1JI1oiFHTGKXqh08omHnZuPrMcwtrEGELOW/E=
 github.com/go-text/typesetting-utils v0.0.0-20260922124329-7d4869a3934e/go.mod h1:3/62I4La/HBRX9TcTpBj4eipLiwzf+vhI+7whTc9V7o=
-github.com/polestorm/gomathgo v0.0.0-20261201194215-b46580bf633d h1:XilZnTO/PR7EMJIi9Tzt524Ys/mmrzXlp3CQcG9qlyQ=
-github.com/polestorm/gomathgo v0.0.0-20261201194215-b46580bf633d/go.mod h1:Q90Sj/ZCeASst7ABlEdat3Akl3pcEzYsuAXdXGRYnjM=
+github.com/polestorm/gomathgo v0.1.0 h1:jnf6ddq+Iio6XLy/u6+LAqefy35xj/0KP9SWTsF3ZGI=
+github.com/polestorm/gomathgo v0.1.0/go.mod h1:mpIDq1w7yZVoyzkhulNoMcpjuTZC0/Vrh5nZbLurEGQ=
 golang.org/x/image v0.48.0 h1:1AvuPcuoOTJpA7s4VZ5umrb90T3So0rkB/bSGmxkxik=
 golang.org/x/image v0.48.0/go.mod h1:mmtg64iqJKGqEgy+r13dfybl85tmxUd2lMnmaiSdWYY=
 golang.org/x/net v0.62.0 h1:18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=

@@ -292,3 +292,10 @@ i bez odtwarzania tabel kodowań. Wariant 2 w brzmieniu wyżej (moduł fontów i
 jest nieaktualny dla `gopdfgo`. **Otwarte znalezisko:** pliki szyfrowane RC4 z `internal/pdflib/model` nie
 otwierają się hasłem właściciela w popplerze ani w Ghostscripcie (dawny czytnik `benoitkugler/pdf` je przyjmował).
 Szyfrowanie nie jest w API; naprawić albo usunąć, gdy będzie potrzebne (np. przy ochronie PDF hasłem).
+
+Dopisek 2026-12-17 (wariant 1, `gomathgo`): `go.mod` i `tools/chain/go.mod` przypinają podpisany tag
+`gomathgo` v0.1.0 zamiast pseudo-wersji `b46580b`. Kod biblioteki w tagu jest ten sam co w `b46580b` (różnią się
+tylko `go.mod` z `go 1.26`, CI i dokumenty), więc wystarczył v0.1.0, a nie v0.2.0 z ADR 0057. Wzory z
+`testdata/math` dają PDF identyczny bajt w bajt. TIFF zostaje (decyzja właściciela: mały zysk, `x/image` i tak
+zostaje przez `fixed`). Otwarte w wariancie 1: `go-text/typesetting` na pseudo-wersji; w `tools/chain` także
+`godocxgo` i `gomdgo` na pseudo-wersjach, do ich wydań z wzorami (ADR 0060).

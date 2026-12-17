@@ -143,5 +143,7 @@ W korpusie poza `testdata/math` nie ma żadnego `<math>`, więc reguły UA nie z
 ## Dalej
 
 - Po wydaniu `gomathgo` v0.2.0: tag w `go.mod` zamiast pseudowersji.
+  Zrobione 2026-12-17: `go.mod` przypina podpisany tag v0.1.0, który ma ten sam kod biblioteki co `b46580b`
+  (pytanie 31 w `open-questions.md`).
 - Gdy odbiorca (`gopressgo`) przyniesie dokumenty z cudzym MathML: zliczyć odrzucane konstrukcje i przekazać
   `gomathgo`.
