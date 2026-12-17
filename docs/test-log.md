@@ -22,6 +22,12 @@ Runs on the slower Synology NAS count wall-clock time only.
 | `sign.FuzzArchiveInventory` | M5 Pro (Apple M5 Pro, 15 cores), job `2fd7108` | 2026-12-03 10:50 – 12:50 | 2 h | 10 | 20.0 | 316 561 704 | 1 710 | none |
 | `htmlpdf.FuzzMathLinear` | M5 Pro (Apple M5 Pro, 15 cores), job `ded9bec` | 2026-12-04 21:41 – 23:41 | 2 h | 12 | 24.0 | 949 647 283 | 2 406 | none |
 | `sign.FuzzArchiveInventory` | M6 (Apple M6, 12 cores), job `gopdfgo-ded9bec` (commit `ded9bec`) | 2026-12-11 08:00 – 12:00 | 4 h | 6 | 24.0 | 417 037 147 | 1 724 | none |
+| `htmlpdf.FuzzMathLinear` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-ddcfc51` (library code as in `b0e84cc`) | queued 2026-12-17 12:20 | 4 h planned | 6 | 24 planned | | | |
+| `sign.FuzzArchiveInventory` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-ddcfc51` (library code as in `b0e84cc`) | queued 2026-12-17 12:20 | 4 h planned | 6 | 24 planned | | | |
+
+The job `gopdfgo-ddcfc51` is named after a commit that no longer exists: on 2026-12-17 the history from
+`8247053` on was rewritten to remove a binary committed by mistake, and `ddcfc51` became `b0e84cc`, with the
+same files.
 
 ### Test corpora
 
