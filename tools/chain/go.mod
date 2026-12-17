@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/polestorm/godocxgo v0.1.0
 	github.com/polestorm/gomathgo v0.1.0
-	github.com/polestorm/gomdgo v0.1.2-0.20261201213512-8a86fc829ec8
+	github.com/polestorm/gomdgo v0.2.0
 	github.com/polestorm/gopdfgo v0.0.0
 )
 
