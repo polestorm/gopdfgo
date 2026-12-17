@@ -245,3 +245,43 @@ repozytorium nie zmieniamy z tej sesji). `/ActualText` z ADR 0059 zostaje także
 znaków wzoru jest rozsypana (ułamki, indeksy). Ta sama lista pozycji pozwoliłaby też ustawić niewidoczną warstwę
 tekstu z ADR 0059 według położenia znaków zamiast po równo na szerokości wzoru: dziś zaznaczenie zaczęte
 myszą na dużym znaku (np. `∑`) może ominąć jego niewidoczny odpowiednik (Firefox, 2026-12-01).
+
+## 31. Zależności zewnętrzne a litera „I” zasad ROADIE
+
+Otwarte od 2026-12-17. Właściciel zmienił znaczenie litery „I” (`polestorm/README.md`, commit `2c56228`): moduł
+go*go może zależeć od innych modułów rodziny spełniających ROADIE, wyłącznie od wydanego, podpisanego tagu i bez
+cykli; obca zależność to wyjątek w czystym Go, przypięty, wymieniony i uzasadniony w ADR. Stan `gopdfgo`
+(2026-12-17, `go list -deps`, pliki poza testami i `tools/`):
+
+- `golang.org/x/image/math/fixed` (6 plików) i `golang.org/x/image/tiff` (1 plik, obrazy TIFF);
+- `golang.org/x/text` (6 plików): strony kodowe, NFC, wielkość liter, znaczniki języka; pośrednio przez
+  `x/net/html/charset` także kodowania CJK;
+- `golang.org/x/net/html` (30 plików): parser HTML5 i drzewo dokumentu, na którym pracuje cały silnik;
+- `benoitkugler/pdf` (fonty Type1 i CFF, filtry LZW i CCITT), `benoitkugler/pstokenizer`, pośrednio
+  `hhrutter/lzw` (7 plików w `internal/pdflib`);
+- `go-text/typesetting` (28 plików): kształtowanie tekstu (port HarfBuzz), fonty OpenType, kierunek pisma,
+  podział tekstu, wyszukiwanie fontów; **przypięta pseudo-wersją**;
+- `polestorm/gomathgo` (tylko `cmd/` i `tools/`): **przypięta pseudo-wersją**, czego nowa reguła zabrania;
+- `benoitkugler/textlayout`: tylko w testach.
+
+Większym odstępstwem niż `go.mod` jest rdzeń przejęty z obcego kodu (ADR 0002, `../provenance.md`); ten punkt
+go nie dotyczy.
+
+Warianty, w kolejności kosztu:
+
+1. **Porządki bez nowego kodu:** tag `gomathgo` zamiast pseudo-wersji; `go-text/typesetting` na wydanej wersji,
+   jeśli zawiera nasze potrzeby; decyzja o TIFF (przeglądarki go nie wyświetlają, więc wsparcie można usunąć).
+   **`fixed` zostaje** (sprawdzone 2026-12-17): `go-text/typesetting/shaping` i `font` mają `fixed.Int26_6`
+   we własnym API, więc `x/image` zostaje w `go.mod`, dopóki zostaje `go-text`, a własny typ wymagałby konwersji
+   na każdej granicy z `shaping`. Wrócić do tego razem z wariantem 4.
+2. **Fonty i filtry PDF w module rodziny:** CFF i Type1 (parser CFF jest w `gomathgo/internal/opentype`)
+   oraz filtry LZW, CCITT, ASCII85 wspólne z `gopdfreadgo`. Usuwa `benoitkugler/pdf`, `pstokenizer` i `hhrutter/lzw`.
+3. **Moduł Unicode rodziny** zamiast `x/text`: kodowania WHATWG, NFC, wielkość liter, BCP 47 z danych UCD
+   i oficjalnymi plikami testowymi; przydatny też `goregexgo`, `goxmlgo`, `gomdgo`.
+4. **Kierunek pisma (UAX #9) i podział tekstu (UAX #14, #29)** w tym module, jako pierwszy krok poza `go-text`.
+   Samo kształtowanie (GSUB/GPOS dla wszystkich pism) zostaje wyjątkiem z ADR.
+5. **Parser HTML5 rodziny** (WHATWG, korpus `html5lib-tests`) zamiast `x/net/html`; ma sens głównie wtedy, gdy
+   przyda się poza PDF-em (np. czyszczenie HTML w QMS.Studio). Wymaga warstwy pośredniej dla 30 plików.
+
+Propozycja: 1 od razu, 2 jako następny krok (zysk dla dwóch modułów rodziny), 3–5 według potrzeb odbiorców.
+Moduły `golang.org/x/*` (zespół Go) można uznać za dopuszczalny wyjątek do czasu wariantów 3 i 5.
