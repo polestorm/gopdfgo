@@ -221,3 +221,22 @@ func TestReviewInvalidDeclarations(t *testing.T) {
 		}
 	}
 }
+
+// Pudełko absolute zagnieżdżone w dalszym ciągu innego pudełka absolute gubiło początek treści (jego układ
+// zaczynał się od miejsca wznowienia rodzica); przy krótszej treści kończyło się to paniką (FuzzRender).
+func TestReviewNestedAbsolute(t *testing.T) {
+	const page = `<!DOCTYPE html><style>@page{size:300px 300px;margin:0}p{margin:0;width:90px;height:20px;background:green}</style>
+	  <div style="position:absolute;top:0"><p style="height:290px"></p><p style="height:100px"></p>`
+	if _, err := exec.LookPath("pdftoppm"); err != nil {
+		t.Skip("brak pdftoppm")
+	}
+	dir := t.TempDir()
+	test := rasterize(t, renderString(t, page+`<div style="position:absolute"><p style="background:red">a</p><p>b</p><p>c</p></div></div>`).PDF, dir, "test")
+	reference := rasterize(t, renderString(t, page+`<p style="background:red">a</p><p>b</p><p>c</p></div>`).PDF, dir, "ref")
+	if len(test) != 2 || len(reference) != 2 {
+		t.Fatalf("%d i %d stron", len(test), len(reference))
+	}
+	if n := differentPixels(test[1], reference[1]); n != 0 {
+		t.Errorf("%d pikseli różni się od wzorca", n)
+	}
+}

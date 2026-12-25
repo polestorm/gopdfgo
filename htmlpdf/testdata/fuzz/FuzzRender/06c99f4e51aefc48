@@ -1,0 +1,3 @@
+go test fuzz v1
+[]byte("<v style=position:absolute ><div style=height:250vh;></div><v style=position:absolute >>>")
+byte('\x00')

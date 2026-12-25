@@ -479,7 +479,9 @@ func absoluteBlock(context *layoutContext, box_ Box, containingBlock block, fixe
 		}
 	}
 	for _, childPlaceholder := range absoluteBoxes {
-		absoluteLayout(context, childPlaceholder, childCB, fixedBoxes, bottomSpace, skipStack)
+		// gopdfgo: potomek zaczyna się na tej stronie, więc układa się od początku. Źródło dawało mu stan
+		// wznowienia rodzica: początek treści potomka ginął albo indeks spoza jego dzieci dawał panikę.
+		absoluteLayout(context, childPlaceholder, childCB, fixedBoxes, bottomSpace, nil)
 	}
 	if ownsFixed {
 		for i := 0; i < len(*fixedBoxes); i++ {

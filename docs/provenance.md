@@ -3194,6 +3194,11 @@ Wspólne dla obu katalogów:
 - 2026-12-25, znalezione przez `htmlpdf.FuzzRender`: `webrender/html/layout/pages.go` (`updatePageGroups`): gdy na
   jednej stronie kończyło się kilka grup stron (zagnieżdżone elementy z różnym `page`), usuwanie według nieaktualnych
   indeksów dawało panikę albo zły licznik `:nth(n of nazwa)`.
+- 2026-12-25, znalezione przez `htmlpdf.FuzzRender`: `webrender/html/layout/absolute.go` (`absoluteBlock`): pudełko
+  `absolute` w dalszym ciągu innego pudełka `absolute` układa się od początku swojej treści. Źródło dawało mu stan
+  wznowienia rodzica, więc początek treści znikał bez ostrzeżenia albo układ kończył się paniką. Z 772 dokumentów
+  korpusu zmienia się jeden, `css-page/fixedpos-008-print.html` w domyślnym formacie strony: sześć stron, jak
+  wymaga test, zamiast trzech.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 
