@@ -3199,6 +3199,15 @@ Wspólne dla obu katalogów:
   wznowienia rodzica, więc początek treści znikał bez ostrzeżenia albo układ kończył się paniką. Z 772 dokumentów
   korpusu zmienia się jeden, `css-page/fixedpos-008-print.html` w domyślnym formacie strony: sześć stron, jak
   wymaga test, zamiast trzech.
+- 2026-12-25, znalezione przez `htmlpdf.FuzzRender` i przy jego poprawianiu, `webrender/html/layout`:
+  - `block.go`, `tables.go`: pudełko z `clear` za elementem pływającym, który przechodzi na następną stronę, czeka
+    na stronę, na której ten element się kończy (CSS 2.1 § 9.5.2). Źródło na stronie pośredniej, pustej poza dalszym
+    ciągiem elementu pływającego, rysowało je w nieskończoności i treść ginęła bez ostrzeżenia. Dalszy ciąg pudełka
+    z `clear` nie czeka na element pływający, który sam zawiera.
+  - `float.go` (`getClearance`): w pomiarze bez dolnej granicy strony clearance jest skończone; w źródle element flex
+    dostawał nieskończoną wysokość, a układ kończył się paniką.
+  - `flex.go`: kontener flex o wysokości od 3 000 000 px nie jest dzielony między strony, jak pozostałe pudełka
+    (`maxSliceableHeight`); wcześniej panika (błąd gopdfgo, nie źródła).
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

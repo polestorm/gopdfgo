@@ -2080,7 +2080,7 @@ func gridLayoutPass(context *layoutContext, box_ Box, bottomSpace pr.Float, skip
 				// gopdfgo: całą siatkę przenosi tylko układ blokowy; dla siatki pływającej albo w wierszu
 				// wynik nil kończył się paniką w układzie elementów pływających
 				if box.IsInNormalFlow() && bo.GridT.IsInstance(box_) {
-					return nil, blockLayout{nil, nil, tree.PageBreak{Break: "any"}, false}, nil
+					return nil, blockLayout{nextPage: tree.PageBreak{Break: "any"}}, nil
 				}
 				continue
 			}
@@ -2125,7 +2125,7 @@ func gridLayoutPass(context *layoutContext, box_ Box, bottomSpace pr.Float, skip
 			if last == 0 {
 				// całą siatkę przenosi tylko układ blokowy; pływająca i pozycjonowana zostają na miejscu
 				if box.IsInNormalFlow() && bo.GridT.IsInstance(box_) {
-					return nil, blockLayout{nil, nil, tree.PageBreak{Break: "any"}, false}, nil
+					return nil, blockLayout{nextPage: tree.PageBreak{Break: "any"}}, nil
 				}
 			} else {
 				resumeRow, resumeAt, hasBroken = last, tree.ResumeStack{last: nil}, true
@@ -2826,7 +2826,7 @@ func gridLayoutPass(context *layoutContext, box_ Box, bottomSpace pr.Float, skip
 		traceLogger.DumpTree(box_, "after gridLayout")
 	}
 
-	return box_, blockLayout{resumeAt, nil, tree.PageBreak{Break: "any"}, false}, newShims
+	return box_, blockLayout{resumeAt: resumeAt, nextPage: tree.PageBreak{Break: "any"}}, newShims
 }
 
 // gridItemMinimumWidth (gopdfgo) zwraca wkład minimalny elementu siatki w szerokość ścieżek od first

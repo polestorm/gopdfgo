@@ -263,6 +263,7 @@ func tableLayout(context *layoutContext, table_ bo.TableBoxITF, bottomSpace pr.F
 			leftBehind := false  // komórka z treścią, z której nic nie zostało na tej stronie
 			placedSome := false  // inna komórka, z której coś na tej stronie zostało
 			heightSplit := false // komórka dzielona według podanej wysokości (zob. niżej)
+			awaitsFloat := false // komórka, której treść czeka na koniec elementu pływającego (zob. blockLayout)
 			// gopdfgo: wiersz wyższy niż cała strona (zob. freshRowsHeight) nie zmieści się na żadnej stronie,
 			// więc jest dzielony tam, gdzie wypada, zamiast najpierw przejść na następną stronę i zostawić
 			// tę prawie pustą (CSS Fragmentation 3 § 4.4 i § 5.1: treść, która nie mieści się we
@@ -421,6 +422,9 @@ func tableLayout(context *layoutContext, table_ bo.TableBoxITF, bottomSpace pr.F
 					absoluteBoxes, fixedBoxes, new([]pr.Float), false, -1)
 				cellResumeAt := tmp.resumeAt
 				cell.Style = originalStyle
+				if newCell != nil && len(newCell.Box().Children) == 0 && cellResumeAt != nil && context.hasBrokenFloat() {
+					awaitsFloat = true
+				}
 				stalled := false // komórka rozpięta, z której treści nic nie zmieściło się na tej stronie
 				if newCell == nil {
 					if cellSkipStack == nil && len(cell.Children) != 0 && !spanning {
@@ -841,7 +845,8 @@ func tableLayout(context *layoutContext, table_ bo.TableBoxITF, bottomSpace pr.F
 				// gopdfgo: podobnie komórka dzielona według podanej wysokości: nie ma treści, ale wiersz z nią
 				// robi postęp (inaczej wiersz byłby porzucany i układany od nowa w nieskończoność)
 				// gopdfgo: tak samo wiersz dzielony według własnej podanej wysokości (rowHeightSplit)
-				allEmpty := len(pendingEnd) == 0 && !heightSplit && !rowHeightSplit
+				// gopdfgo: i wiersz, w którym na tej stronie stoi tylko dalszy ciąg elementu pływającego z komórki
+				allEmpty := len(pendingEnd) == 0 && !heightSplit && !rowHeightSplit && !awaitsFloat
 				for _, child := range row.Children {
 					if !child.Box().Empty {
 						allEmpty = false

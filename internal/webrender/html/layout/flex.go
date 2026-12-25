@@ -2400,7 +2400,7 @@ restartCollapsed:
 		if resumeAt == nil && !is_start && fixedUsed >= 0 {
 			box.Height = fixedUsed
 		}
-		if resumeAt == nil && available > 0 && box.Height != pr.AutoF && box.Height.V()-available > 0.5 {
+		if resumeAt == nil && available > 0 && box.Height != pr.AutoF && box.Height.V() < maxSliceableHeight && box.Height.V()-available > 0.5 {
 			// elementy zmieściły się na tej stronie, ale wysokość kontenera nie: reszta przechodzi dalej.
 			// Kontener niższy niż strona, który nie zaczyna się na jej początku, nie jest dzielony, tylko
 			// przenoszony w całości (ADR 0004), tak jak zwykły blok o podanej wysokości.

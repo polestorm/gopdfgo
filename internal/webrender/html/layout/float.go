@@ -57,7 +57,7 @@ func floatLayout(context *layoutContext, box_ Box, containingBlock *bo.BoxFields
 		box.MarginBottom = pr.Float(0)
 	}
 
-	clearance := getClearance(context, box, 0)
+	clearance := getClearance(context, box, 0, bottomSpace)
 	if clearance != nil {
 		box.PositionY += clearance.V()
 	}
@@ -155,10 +155,13 @@ func findFloatPosition(context *layoutContext, box_ Box, containingBlock *bo.Box
 
 // Return nil if there is no clearance, otherwise the clearance value (as Float)
 // [collapsedMargin] defaults to 0
-func getClearance(context *layoutContext, box *bo.BoxFields, collapsedMargin pr.Float) (clearance pr.MaybeFloat) {
+func getClearance(context *layoutContext, box *bo.BoxFields, collapsedMargin, bottomSpace pr.Float) (clearance pr.MaybeFloat) {
 	// Box should be after shape that’s broken on this page.
+	// gopdfgo: nieskończone clearance przenosi pudełko na następną stronę, więc ma sens tylko tam, gdzie wolno
+	// łamać. W pomiarze bez dolnej granicy (bottomSpace = -Inf, np. rozmiar poprzeczny elementu flex) pudełko
+	// omija fragment stojący na tej stronie; w źródle nieskończoność zostawała jako wysokość elementu.
 	for _, brokenShape := range context.brokenOutOfFlow {
-		if brokenShape.box.Box().IsFloated() {
+		if bottomSpace > -pr.Inf && brokenShape.box.Box().IsFloated() {
 			if clear := box.Style.GetClear(); clear == brokenShape.box.Box().Style.GetFloat() || clear == "both" {
 				return pr.Inf
 			}
@@ -656,4 +659,14 @@ func clearedPosition(context *layoutContext, clear string, y pr.Float, withBroke
 		}
 	}
 	return y
+}
+
+// hasBrokenFloat mówi, czy element pływający z tej strony ma dalszy ciąg na następnej.
+func (context *layoutContext) hasBrokenFloat() bool {
+	for _, broken := range context.brokenOutOfFlow {
+		if broken.box.Box().IsFloated() {
+			return true
+		}
+	}
+	return false
 }

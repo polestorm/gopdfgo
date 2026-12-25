@@ -53,6 +53,7 @@ func TestReviewNoPanic(t *testing.T) {
 		"short-trns":          `<img src="data:image/png;base64,` + shortTRNS() + `">`,
 		// znalezione przez FuzzRender: kilka grup stron kończy się na jednej stronie
 		"page-groups":     `<div style="page:a">a</div><div style="page:b"><div style="page:c">c<div style="page:d">d</div></div><div style="page:e">e</div></div><div style="page:f">f</div>`,
+		"huge-flex":       `<div style="display:flex;height:20000000px"></div>`,
 		"blank-page-grid": `<style>html{display:grid}p{page:a;break-before:right}</style><p>a<p>b<p>c`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -238,5 +239,34 @@ func TestReviewNestedAbsolute(t *testing.T) {
 	}
 	if n := differentPixels(test[1], reference[1]); n != 0 {
 		t.Errorf("%d pikseli różni się od wzorca", n)
+	}
+}
+
+// Treść z clear za elementem pływającym dłuższym niż dwie strony czeka na stronę, na której ten element się
+// kończy. Wcześniej trafiała na stronę pośrednią poza jej krawędź i ginęła, także w zwykłych blokach.
+func TestReviewClearAfterLongFloat(t *testing.T) {
+	const content = `<div style="float:left;width:50px;height:500px;background:green"></div><p style="clear:both">after</p>`
+	for name, body := range map[string]string{
+		"block":      `<div><div>` + content + `</div></div>`,
+		"own-float":  `<div style="clear:both">` + content + `</div>`,
+		"empty":      content + `<div style="clear:both"></div>`,
+		"flow-root":  `<div style="display:flow-root">` + content + `</div>`,
+		"flex":       `<div style="display:flex"><div>` + content + `</div></div>`,
+		"flex-text":  `<div style="display:flex"><div>start` + content + `</div></div>`,
+		"column":     `<div style="display:flex;flex-direction:column"><div>` + content + `</div></div>`,
+		"grid":       `<div style="display:grid"><div>` + content + `</div></div>`,
+		"table":      `<table><tr><td>` + content + `</table>`,
+		"table-text": `start<table><tr><td>` + content + `<td>other</table>`,
+		"rowspan":    `<table><tr><td rowspan=2>` + content + `<td>b<tr><td>c</table>`,
+		"absolute":   `<p>x</p><div style="position:absolute">` + content + `</div>`,
+		"float":      `<div style="float:left">` + content + `</div>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			pdf := renderString(t, `<!DOCTYPE html><style>@page{size:300px 200px;margin:20px}body,p{margin:0}</style>`+body+`<p>end</p>`).PDF
+			words := visibleWords(t, pdf, 150)
+			if !words["after"] || !words["end"] {
+				t.Errorf("widoczne słowa: %v", words)
+			}
+		})
 	}
 }

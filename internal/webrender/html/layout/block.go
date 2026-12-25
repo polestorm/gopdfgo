@@ -21,6 +21,9 @@ type blockLayout struct {
 	adjoiningMargins  []pr.Float
 	nextPage          tree.PageBreak
 	collapsingThrough bool
+	// awaitsFloat: pudełko z clear czeka na koniec elementu pływającego, który przechodzi na następną stronę
+	// (układ zwraca wtedy pudełko nil)
+	awaitsFloat bool
 }
 
 // Lay out the block-level [box].
@@ -83,7 +86,18 @@ func blockLevelLayout(context *layoutContext, box bo.BlockLevelBoxITF, bottomSpa
 
 		collapsedMargin := collapseMargin(append(*adjoiningMargins, box_.MarginTop.V()))
 		bl := box.BlockLevel()
-		bl.Clearance = getClearance(context, box_, collapsedMargin)
+		bl.Clearance = getClearance(context, box_, collapsedMargin, bottomSpace)
+		if bl.Clearance == pr.MaybeFloat(pr.Inf) && !box_.IsFlexItem && !box_.IsGridItem {
+			if skipStack == nil {
+				// gopdfgo: pudełko staje pod końcem elementu pływającego, więc dopiero na stronie, na której
+				// ten się kończy (CSS 2.1 § 9.5.2, CSS Fragmentation 3 § 4). W źródle na stronie pośredniej,
+				// pustej poza dalszym ciągiem tego elementu, pudełko było rysowane w nieskończoności i ginęło.
+				return nil, blockLayout{nextPage: tree.PageBreak{Break: "any"}, awaitsFloat: true}, maxLines
+			}
+			// gopdfgo: clear dotyczy początku pudełka, a nie jego dalszego ciągu; dzielony element pływający
+			// może być wtedy jego własnym potomkiem
+			bl.Clearance = nil
+		}
 		// gopdfgo: clearance wymuszone przez przylegające elementy pływające (zob. inFlowLayout)
 		forced := context.forcedClearance[box_] && bl.Clearance != pr.MaybeFloat(pr.Inf)
 		delete(context.forcedClearance, box_)
@@ -121,7 +135,7 @@ func blockLevelLayout(context *layoutContext, box bo.BlockLevelBoxITF, bottomSpa
 			if forced {
 				bl.Clearance = forcedClearanceFor(context, box_, withChildren)
 			} else {
-				bl.Clearance = getClearance(context, box_, withChildren)
+				bl.Clearance = getClearance(context, box_, withChildren, bottomSpace)
 			}
 			if bl.Clearance != nil {
 				topBorderEdge := box_.PositionY + withChildren + bl.Clearance.V()
@@ -1348,7 +1362,7 @@ func blockContainerLayout(context *layoutContext, box_ Box, bottomSpace pr.Float
 		// gopdfgo: marginesy pudełka zakładającego własny kontekst formatowania nie przechodzą przez nie
 		// (CSS 2.1 § 8.3.1); w źródle puste pudełko z overflow: hidden przepuszczało marginesy.
 		if (box.Height == pr.AutoF || box.Height == pr.Float(0)) && !bo.EstablishesFormattingContext(box_) &&
-			getClearance(context, box, collapsedMargin) == nil &&
+			getClearance(context, box, collapsedMargin, bottomSpace) == nil &&
 			box.MinHeight == pr.Float(0) && box.BorderTopWidth == pr.Float(0) && box.PaddingTop == pr.Float(0) &&
 			box.BorderBottomWidth == pr.Float(0) && box.PaddingBottom == pr.Float(0) {
 			collapsingThrough = true
@@ -1364,7 +1378,7 @@ func blockContainerLayout(context *layoutContext, box_ Box, bottomSpace pr.Float
 		} else if box.MinHeight == pr.Float(0) && box.BorderTopWidth == pr.Float(0) && box.PaddingTop == pr.Float(0) &&
 			box.BorderBottomWidth == pr.Float(0) && box.PaddingBottom == pr.Float(0) &&
 			!bo.EstablishesFormattingContext(box_) && allCollapsedThrough(newChildren) &&
-			getClearance(context, box, collapseMargin(*adjoiningMargins)) == nil {
+			getClearance(context, box, collapseMargin(*adjoiningMargins), bottomSpace) == nil {
 			// gopdfgo: marginesy pudełka zwijają się przez nie także wtedy, gdy ma dzieci, o ile marginesy
 			// wszystkich dzieci w przepływie też się zwijają (CSS 2 § 8.3.1); źródło uznawało to tylko
 			// dla pudełek bez dzieci, więc pusty blok w pustym bloku rozdzielał marginesy.
@@ -2160,7 +2174,7 @@ func inFlowLayout(context *layoutContext, box_ bo.Box, index int, child_ Box, ne
 					child.PositionY = positionY
 					adjoiningMargins = new([]pr.Float)
 				}
-			} else if clearance := getClearance(context, child, newCollapsedMargin); clearance != nil {
+			} else if clearance := getClearance(context, child, newCollapsedMargin, bottomSpace); clearance != nil {
 				// gopdfgo: gdy bez clearance pudełko pociągnęłoby za sobą przylegający element pływający,
 				// który ma oczyścić, clearance jest konieczne bez względu na wielkość marginesu, a krawędź
 				// pudełka staje pod tym elementem (CSS 2.1 § 9.5.2, test WPT adjoining-float-before-clearance).
@@ -2294,6 +2308,10 @@ func inFlowLayout(context *layoutContext, box_ bo.Box, index int, child_ Box, ne
 
 	skipStack = nil
 
+	if newChild_ == nil && tmp.awaitsFloat && pageIsEmptyWithNoChildren {
+		// gopdfgo: strona robi postęp dalszym ciągiem elementu pływającego, więc zostaje bez treści w przepływie
+		return false, true, tree.ResumeStack{index: nil}, positionY, *adjoiningMargins, nextPage, newChildren, maxLines
+	}
 	if newChild_ == nil {
 		// Nothing fits in the remaining space of this page: break
 		if avoidPageBreak(pageBreak, context) {
