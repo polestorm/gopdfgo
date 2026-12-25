@@ -3,6 +3,7 @@ package svg
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/polestorm/gopdfgo/internal/webrender/backend"
@@ -416,6 +417,15 @@ func newGradient(node *cascadedNode) (out gradient, err error) {
 func (gr gradient) paint(dst backend.Canvas, node *svgNode, opacity Fl, dims drawingDims, textContext text.TextLayoutContext, stroke bool) bool {
 	if len(gr.colors) == 0 {
 		return false
+	}
+
+	// gopdfgo: fill-opacity i stroke-opacity działają na serwer farby jak na kolor (SVG 2 § 13.4);
+	// źródło je tu pomijało
+	if opacity != 1 {
+		gr.colors = slices.Clone(gr.colors)
+		for i := range gr.colors {
+			gr.colors[i].A *= opacity
+		}
 	}
 
 	if len(gr.colors) == 1 { // actually solid

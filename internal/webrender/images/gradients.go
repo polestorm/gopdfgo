@@ -51,7 +51,7 @@ func processColorStops(gradientLineSize pr.Float, positions_ []pr.Dimension) []p
 			base := positions[previousI]
 			increment := (position.V() - base.V()) / pr.Float(i-previousI)
 			for j := previousI + 1; j < i; j += 1 {
-				positions[j] = base.V() + pr.Float(j)*increment
+				positions[j] = base.V() + pr.Float(j-previousI)*increment // gopdfgo: w źródle j*increment (CSS Images 3 § 3.4.3)
 			}
 			previousI = i
 		}

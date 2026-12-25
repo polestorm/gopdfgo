@@ -38,7 +38,8 @@ func handleLeader(context *layoutContext, line *bo.LineBox, containingBlock cont
 		textBox := textBox_.Box()
 
 		// Abort if the leader text has no width
-		if textBox.Width.V() <= 0 {
+		// gopdfgo: szerokość poniżej 1/64 px (LayoutUnit) działa jak zero
+		if textBox.Width.V() < 1./64 {
 			return
 		}
 
@@ -64,7 +65,7 @@ func handleLeader(context *layoutContext, line *bo.LineBox, containingBlock cont
 		line.Width = cbWidth
 
 		// Add text boxes into the leader box
-		numberOfLeaders := int(line.Width.V()) / int(textBox.Width.V())
+		numberOfLeaders := int(line.Width.V() / textBox.Width.V()) // gopdfgo: w źródle dzielenie całkowite, panika przy tekście < 1 px
 		positionX := line.PositionX + line.Width.V()
 		var children []Box
 		for i := 0; i < numberOfLeaders; i++ {

@@ -25,6 +25,15 @@ func parseCalcFunction(token pa.FunctionBlock) *pr.CalcNode {
 	return node
 }
 
+// nonNegativeCalc przycina wyrażenie długości od dołu do zera: max(0px, node).
+func nonNegativeCalc(node *pr.CalcNode) *pr.CalcNode {
+	result, err := node.Resolve(func(v pr.Float, _ pr.Unit) pr.Float { return v })
+	if err != nil || result.IsNumber {
+		return node
+	}
+	return &pr.CalcNode{Op: pr.CalcMax, Args: []*pr.CalcNode{{Unit: pr.Px}, node}}
+}
+
 func calcFunction(token pa.FunctionBlock) *pr.CalcNode {
 	name := strings.ToLower(token.Name)
 	tokens := withoutWhitespace(token.Arguments)

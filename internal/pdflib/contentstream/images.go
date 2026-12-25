@@ -307,11 +307,13 @@ func parsePNG(r io.Reader) (img *model.XObjectImage, dpi model.Fl, err error) {
 			_ = buf.Next(4)
 		case "tRNS": // Read transparency info
 			t := buf.Next(n)
-			switch ct {
-			case 0:
+			// gopdfgo: za krótki blok jest pomijany, jak w libpng; w źródle kończył się paniką
+			switch {
+			case ct == 0 && len(t) >= 2:
 				trns = []int{int(t[1])}
-			case 2:
+			case ct == 2 && len(t) >= 6:
 				trns = []int{int(t[1]), int(t[3]), int(t[5])}
+			case ct == 0 || ct == 2:
 			default:
 				pos := strings.Index(string(t), "\x00")
 				if pos >= 0 {

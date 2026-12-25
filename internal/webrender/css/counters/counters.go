@@ -255,7 +255,10 @@ func repeating(symbols []pr.TaggedString, value int) (string, bool) {
 	if len(symbols) == 0 {
 		return "", false
 	}
-	return symbol(symbols[(value-1)%len(symbols)]), true
+	// gopdfgo: reszta zawsze nieujemna (CSS Counter Styles 3 § 3.1.1); w Go -1 % 3 == -1, więc
+	// wartość licznika <= 0 wychodziła poza listę symboli i kończyła się paniką
+	n := len(symbols)
+	return symbol(symbols[((value-1)%n+n)%n]), true
 }
 
 // Implement the algorithm for `type: non-repeating`.

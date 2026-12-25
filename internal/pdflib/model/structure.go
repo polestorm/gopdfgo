@@ -550,7 +550,7 @@ func (us AttributeUserProperties) Clone() Object {
 	var out AttributeUserProperties
 	if us != nil {
 		out = make(AttributeUserProperties, len(us))
-		for i, a := range out {
+		for i, a := range us {
 			out[i] = a.Clone()
 		}
 	}

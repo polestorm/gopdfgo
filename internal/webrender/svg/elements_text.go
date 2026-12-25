@@ -104,9 +104,9 @@ func newTextSpan(node *cascadedNode) (drawable, error) {
 		return nil, err
 	}
 
-	out.rotate, err = parsePoints(node.attrs["rotate"], nil, false)
-	if err != nil {
-		return nil, err
+	// gopdfgo: błędna lista kątów jest pomijana; „90deg” to właściwość CSS rotate (individualTransforms)
+	if out.rotate, err = parsePoints(node.attrs["rotate"], nil, false); err != nil {
+		out.rotate = nil
 	}
 
 	// gopdfgo: wartość normal (i każda niepoprawna) to brak odstępu; źródło zwracało dla niej błąd,

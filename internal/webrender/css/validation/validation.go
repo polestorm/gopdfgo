@@ -662,6 +662,13 @@ func PreprocessDeclarationsPrelude(baseURL string, declarations []pa.Compound, p
 				declarationPrelude = append([]Token{colon, is, pa.NewWhitespace(" ", pos11)},
 					declaration.Prelude...)
 			}
+			// gopdfgo: deklaracje stojące przed regułą zagnieżdżoną są w kaskadzie przed nią,
+			// a stojące za nią po niej (CSS Nesting 1 § 4, kolejność w dokumencie); wcześniej
+			// wszystkie deklaracje rodzica trafiały za reguły zagnieżdżone i z nimi wygrywały
+			if len(ownDecls) != 0 || len(rawDecls) != 0 {
+				out = append(out, KeyedDeclarations{Selector: selectors, Declarations: ownDecls, Raw: rawDecls})
+				ownDecls, rawDecls = nil, nil
+			}
 			contents, err := PreprocessDeclarationsPrelude(baseURL, pa.ParseBlocksContents(declaration.Content, false),
 				declarationPrelude)
 			if err != nil {
@@ -768,7 +775,9 @@ func PreprocessDeclarationsPrelude(baseURL string, declarations []pa.Compound, p
 		}
 	}
 
-	out = append(out, KeyedDeclarations{Selector: selectors, Declarations: ownDecls, Raw: rawDecls})
+	if len(out) == 0 || len(ownDecls) != 0 || len(rawDecls) != 0 {
+		out = append(out, KeyedDeclarations{Selector: selectors, Declarations: ownDecls, Raw: rawDecls})
+	}
 
 	return out, nil
 }
@@ -833,9 +842,13 @@ func getLength(token Token, negative, percentage bool) pr.Dimension {
 			return pr.NewDim(0, pr.Scalar)
 		}
 	case pa.FunctionBlock:
-		// gopdfgo: calc(), min(), max(), clamp(). Znaku wyniku nie da się tu sprawdzić, więc
-		// ograniczenie `negative` nie jest stosowane.
+		// gopdfgo: calc(), min(), max(), clamp(). Wynik spoza zakresu nie unieważnia deklaracji, tylko
+		// jest przycinany do zakresu (CSS Values 4 § 10.12); wyrażenie z procentem przycina układ
+		// (layout.resolvePercentages).
 		if node := parseCalcFunction(token); node != nil && (percentage || !node.HasPercentage()) {
+			if !negative && !node.HasPercentage() {
+				node = nonNegativeCalc(node)
+			}
 			return pr.Dimension{Unit: pr.Px, Calc: node}
 		}
 	}
@@ -1512,7 +1525,8 @@ func borderImageSlice(tokens []Token, _ string) pr.CssProperty {
 			return nil
 		}
 	}
-	if L := len(values); (fill && 2 <= L && L <= 5) || (1 <= L && L <= 4) {
+	// gopdfgo: samo „fill” bez liczby jest niepoprawne (CSS Backgrounds 3 § 6.2)
+	if L := len(values); (fill && 2 <= L && L <= 5) || (!fill && 1 <= L && L <= 4) {
 		return values
 	}
 	return nil
@@ -2241,15 +2255,23 @@ func _fontFeatureSettings(tokens []Token) (pr.FontFeatures, bool) {
 			tokens, token = tokens[0:1], tokens[1]
 			switch tt := token.(type) {
 			case pa.Ident:
-				if tt.Value == "on" {
+				// gopdfgo: tylko on, off albo liczba całkowita >= 0 (CSS Fonts 4 § 6.12); inna
+				// wartość unieważnia deklarację, a źródło brało ją za 0
+				switch utils.AsciiLower(tt.Value) {
+				case "on":
 					value = 1
-				} else {
+				case "off":
 					value = 0
+				default:
+					return pr.FontFeature{}
 				}
 			case pa.Number:
-				if tt.IsInt() && tt.Int() >= 0 {
-					value = uint32(tt.Int())
+				if !tt.IsInt() || tt.Int() < 0 {
+					return pr.FontFeature{}
 				}
+				value = uint32(tt.Int())
+			default:
+				return pr.FontFeature{}
 			}
 		} else if len(tokens) == 1 {
 			value = 1
@@ -3209,7 +3231,10 @@ func textDecorationThickness(tokens []Token, _ string) pr.CssProperty {
 // gopdfgo: “box-shadow“ (CSS Backgrounds 3 § 6.1): none albo lista cieni po przecinku; każdy cień to
 // opcjonalne inset, 2 do 4 długości (przesunięcie x, y, rozmycie, rozszerzenie) i opcjonalny kolor,
 // w dowolnej kolejności grup. Źródło tej właściwości nie znało.
-func boxShadow(tokens []Token, _ string) pr.CssProperty {
+func boxShadow(tokens []Token, _ string) pr.CssProperty { return shadowList(tokens, 4) }
+
+// shadowList czyta listę cieni, z których każdy ma najwyżej maxLengths długości.
+func shadowList(tokens []Token, maxLengths int) pr.CssProperty {
 	if getSingleKeyword(tokens) == "none" {
 		return pr.BoxShadows{}
 	}
@@ -3231,7 +3256,7 @@ func boxShadow(tokens []Token, _ string) pr.CssProperty {
 				continue
 			}
 			if length := getLength(token, true, false); !length.IsNone() {
-				if lengthsDone || len(lengths) == 4 {
+				if lengthsDone || len(lengths) == maxLengths {
 					return nil
 				}
 				lengths = append(lengths, length)
@@ -3263,13 +3288,14 @@ func boxShadow(tokens []Token, _ string) pr.CssProperty {
 }
 
 // gopdfgo: “text-shadow“ (CSS Text Decoration 3 § 4): jak box-shadow, ale bez inset i bez rozszerzenia.
-func textShadow(tokens []Token, baseUrl string) pr.CssProperty {
-	shadows, ok := boxShadow(tokens, baseUrl).(pr.BoxShadows)
+func textShadow(tokens []Token, _ string) pr.CssProperty {
+	// najwyżej trzy długości: text-shadow nie ma rozszerzenia, także zerowego
+	shadows, ok := shadowList(tokens, 3).(pr.BoxShadows)
 	if !ok {
 		return nil
 	}
 	for _, shadow := range shadows {
-		if shadow.Inset || shadow.Spread.Value != 0 {
+		if shadow.Inset {
 			return nil
 		}
 	}
@@ -5018,7 +5044,7 @@ func maxLines(tokens []Token, _ string) pr.CssProperty {
 	}
 	token := tokens[0]
 	if token, ok := token.(pa.Number); ok {
-		if token.IsInt() {
+		if token.IsInt() && token.Int() >= 1 { // gopdfgo: <integer [1,∞]> (CSS Overflow 4)
 			return pr.TaggedInt{I: token.Int()}
 		}
 	}

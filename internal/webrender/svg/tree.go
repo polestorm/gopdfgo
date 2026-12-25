@@ -135,6 +135,7 @@ func buildSVGContext(svgRoot *html.Node, baseURL string, urlFetcher utils.UrlFet
 		} else {
 			childAttrs.applyStyle(baseURL, (*html.Node)(node), normalMatcher, importantMatcher)
 		}
+		withVars := childAttrs.dropInvalid(node.Data)
 		// Cascade attributes
 		// gopdfgo: styl jest stosowany przed dziedziczeniem (dziedziczenie uzupełnia tylko brakujące
 		// właściwości, więc wynik jest ten sam), żeby zapamiętać, które wartości są odziedziczone
@@ -201,6 +202,10 @@ func buildSVGContext(svgRoot *html.Node, baseURL string, urlFetcher utils.UrlFet
 					childAttrs[key] = "1em"
 				}
 			}
+		}
+
+		if withVars { // wartości znane dopiero po podstawieniu var()
+			childAttrs.dropInvalid(node.Data)
 		}
 
 		nodeSVG := &cascadedNode{
@@ -435,11 +440,11 @@ func (na nodeAttributes) strokeWidth() (Value, error) {
 }
 
 func (na nodeAttributes) aspectRatio() preserveAspectRatio {
-	preserveAspectRatio := "xMidYMid"
-	if s, has := na["preserveAspectRatio"]; has {
-		preserveAspectRatio = s
+	// gopdfgo: niepoprawna wartość działa jak brak atrybutu (SVG 2 § 8.6); w źródle panika
+	if out, ok := parseRatioStrict(na["preserveAspectRatio"]); ok {
+		return out
 	}
-	return parsePreserveAspectRatio(preserveAspectRatio)
+	return parsePreserveAspectRatio("xMidYMid")
 }
 
 // default to black

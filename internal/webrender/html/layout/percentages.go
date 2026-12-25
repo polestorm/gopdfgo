@@ -30,6 +30,17 @@ func resolveOnePercentage(value pr.TaggedDim, propertyName pr.KnownProp, referTo
 	return percent
 }
 
+// resolveNonNegative (gopdfgo) to resolveOnePercentage dla właściwości o zakresie [0,∞]: ujemny wynik
+// calc() z procentem jest przycinany do zera (CSS Values 4 § 10.12). Ujemnych wartości bez calc() nie
+// przepuszcza walidator.
+func resolveNonNegative(value pr.TaggedDim, propertyName pr.KnownProp, referTo pr.Float) pr.MaybeFloat {
+	out := resolveOnePercentage(value, propertyName, referTo)
+	if f, ok := out.(pr.Float); ok && f < 0 {
+		return pr.Float(0)
+	}
+	return out
+}
+
 func resolvePositionPercentages(box *bo.BoxFields, containingBlock bo.Point) {
 	cbWidth, cbHeight := containingBlock[0], containingBlock[1]
 	box.Left = resolveOnePercentage(box.Style.GetLeft(), pr.PLeft, cbWidth)
@@ -86,13 +97,13 @@ func resolvePercentages(box_ Box, containingBlock bo.MaybePoint) {
 	box.MarginRight = resolveOnePercentage(box.Style.GetMarginRight(), pr.PMarginRight, cbWidth.V())
 	box.MarginTop = resolveOnePercentage(box.Style.GetMarginTop(), pr.PMarginTop, maybeHeight.V())
 	box.MarginBottom = resolveOnePercentage(box.Style.GetMarginBottom(), pr.PMarginBottom, maybeHeight.V())
-	box.PaddingLeft = resolveOnePercentage(box.Style.GetPaddingLeft(), pr.PPaddingLeft, cbWidth.V())
-	box.PaddingRight = resolveOnePercentage(box.Style.GetPaddingRight(), pr.PPaddingRight, cbWidth.V())
-	box.PaddingTop = resolveOnePercentage(box.Style.GetPaddingTop(), pr.PPaddingTop, maybeHeight.V())
-	box.PaddingBottom = resolveOnePercentage(box.Style.GetPaddingBottom(), pr.PPaddingBottom, maybeHeight.V())
-	box.Width = resolveOnePercentage(box.Style.GetWidth(), pr.PWidth, cbWidth.V())
-	box.MinWidth = resolveOnePercentage(box.Style.GetMinWidth(), pr.PMinWidth, cbWidth.V())
-	box.MaxWidth = resolveOnePercentage(box.Style.GetMaxWidth(), pr.PMaxWidth, cbWidth.V())
+	box.PaddingLeft = resolveNonNegative(box.Style.GetPaddingLeft(), pr.PPaddingLeft, cbWidth.V())
+	box.PaddingRight = resolveNonNegative(box.Style.GetPaddingRight(), pr.PPaddingRight, cbWidth.V())
+	box.PaddingTop = resolveNonNegative(box.Style.GetPaddingTop(), pr.PPaddingTop, maybeHeight.V())
+	box.PaddingBottom = resolveNonNegative(box.Style.GetPaddingBottom(), pr.PPaddingBottom, maybeHeight.V())
+	box.Width = resolveNonNegative(box.Style.GetWidth(), pr.PWidth, cbWidth.V())
+	box.MinWidth = resolveNonNegative(box.Style.GetMinWidth(), pr.PMinWidth, cbWidth.V())
+	box.MaxWidth = resolveNonNegative(box.Style.GetMaxWidth(), pr.PMaxWidth, cbWidth.V())
 
 	// XXX later: top, bottom, left && right on positioned elements
 
@@ -108,12 +119,12 @@ func resolvePercentages(box_ Box, containingBlock bo.MaybePoint) {
 			}
 			box.Height = height.Value
 		}
-		box.MinHeight = resolveOnePercentage(box.Style.GetMinHeight(), pr.PMinHeight, pr.Float(0))
-		box.MaxHeight = resolveOnePercentage(box.Style.GetMaxHeight(), pr.PMaxHeight, pr.Inf)
+		box.MinHeight = resolveNonNegative(box.Style.GetMinHeight(), pr.PMinHeight, pr.Float(0))
+		box.MaxHeight = resolveNonNegative(box.Style.GetMaxHeight(), pr.PMaxHeight, pr.Inf)
 	} else {
-		box.Height = resolveOnePercentage(box.Style.GetHeight(), pr.PHeight, cbHeight.V())
-		box.MinHeight = resolveOnePercentage(box.Style.GetMinHeight(), pr.PMinHeight, cbHeight.V())
-		box.MaxHeight = resolveOnePercentage(box.Style.GetMaxHeight(), pr.PMaxHeight, cbHeight.V())
+		box.Height = resolveNonNegative(box.Style.GetHeight(), pr.PHeight, cbHeight.V())
+		box.MinHeight = resolveNonNegative(box.Style.GetMinHeight(), pr.PMinHeight, cbHeight.V())
+		box.MaxHeight = resolveNonNegative(box.Style.GetMaxHeight(), pr.PMaxHeight, cbHeight.V())
 	}
 
 	collapse := box.Style.GetBorderCollapse() == "collapse"

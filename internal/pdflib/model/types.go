@@ -200,7 +200,7 @@ func (stream ObjStream) Clone() Object {
 func (stream ObjStream) bypassEncrypt() bool {
 	fs := stream.Args["Filter"]
 	if fs, ok := fs.(ObjArray); ok {
-		return len(fs) == 1 && fs[1] == ObjName("Crypt")
+		return len(fs) == 1 && fs[0] == ObjName("Crypt")
 	}
 	return fs == ObjName("Crypt")
 }

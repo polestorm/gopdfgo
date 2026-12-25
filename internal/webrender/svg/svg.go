@@ -12,6 +12,7 @@ import (
 
 	"github.com/polestorm/gopdfgo/internal/webrender/backend"
 	"github.com/polestorm/gopdfgo/internal/webrender/css/parser"
+	"github.com/polestorm/gopdfgo/internal/webrender/logger"
 	"github.com/polestorm/gopdfgo/internal/webrender/matrix"
 	"github.com/polestorm/gopdfgo/internal/webrender/text"
 	"github.com/polestorm/gopdfgo/internal/webrender/utils"
@@ -646,9 +647,20 @@ func (svg *SVGImage) applyClipPath(dst backend.Canvas, clipPath *clipPath, node 
 	oldCtm := dst.State().GetTransform()
 
 	if clipPath.isUnitsBBox {
-		x, y := dims.point(node.attributes.x, node.attributes.y)
-		width, height := dims.point(node.attributes.width, node.attributes.height)
-		dst.State().Transform(matrix.New(width, 0, 0, height, x, y))
+		// gopdfgo: układ to ramka elementu (CSS Masking 1 § 6.1), a nie jego atrybuty x, y, width
+		// i height, których path, circle czy text nie mają: macierz była wtedy osobliwa i element znikał
+		bbox, ok := node.resolveBoundingBox(dims, false)
+		_, isText := node.graphicContent.(*textSpan)
+		if !ok || isText { // np. <g>, <text>: ramki tu nie znamy, więc zostawiamy treść nieprzyciętą
+			logger.WarningLogger.Printf("SVG: clipPathUnits=\"objectBoundingBox\" is not supported on this element: clip-path ignored")
+			return
+		}
+		if bbox.Width == 0 || bbox.Height == 0 { // pusty obszar przycięcia
+			dst.Rectangle(0, 0, 0, 0)
+			dst.State().Clip(false)
+			return
+		}
+		dst.State().Transform(matrix.New(bbox.Width, 0, 0, bbox.Height, bbox.X, bbox.Y))
 	}
 
 	svg.drawNode(dst, &clipPath.svgNode, dims, false)

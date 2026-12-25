@@ -3136,6 +3136,38 @@ Wspólne dla obu katalogów:
   - `goweasyprint/pdf/tagged.go`: `buildStructure` zapisuje pliki powiązane, jeden obiekt na treść.
 
   Dokumenty bez wzorów i PDF bez tagów się nie zmieniają.
+- 2026-12-25: błędy znalezione w przeglądzie kodu. Testy: `tests/review25_test.go`,
+  `internal/pdflib/model/review25_test.go`. Zmienione pliki:
+  - paniki, po których nie powstawał żaden PDF:
+    - `webrender/css/validation/expanders.go`: `font: 12px/` jest niepoprawne;
+    - `webrender/css/counters/counters.go` (`repeating`): licznik cykliczny o wartości <= 0 (CSS Counter Styles 3
+      § 3.1.1);
+    - `webrender/html/layout/leader.go`: `leader()` z tekstem węższym niż 1 px;
+    - `webrender/svg/tree.go` (`aspectRatio`): niepoprawne `preserveAspectRatio` działa jak brak atrybutu;
+    - `pdflib/contentstream/images.go`: za krótki blok `tRNS` w PNG jest pomijany;
+    - `pdflib/model/types.go` (`bypassEncrypt`): `/Filter [/Crypt]`, nieosiągalne z `htmlpdf`;
+  - CSS:
+    - `validation.go` (`PreprocessDeclarationsPrelude`): deklaracje i reguły zagnieżdżone w kolejności dokumentu
+      (CSS Nesting 1); źródło dawało deklaracje rodzica zawsze na koniec;
+    - `validation.go`, `calc.go`, `webrender/html/layout/percentages.go`: ujemny wynik `calc()` tam, gdzie zakres
+      to [0,∞], jest przycinany do zera (CSS Values 4 § 10.12);
+    - `validation.go`: odrzucane są `max-lines` poniżej 1, `border-image-slice: fill` bez liczby, czwarta długość
+      w `text-shadow` i błędne wartości `font-feature-settings`;
+    - `webrender/images/gradients.go`: stopnie gradientu bez położenia są rozłożone równo także za pierwszym
+      odcinkiem (CSS Images 3 § 3.4.3);
+  - SVG (`webrender/svg/`):
+    - `invalid.go` (nowy, własny), `tree.go`, `elements.go`, `elements_text.go`: błędna wartość atrybutu jest pomijana
+      z ostrzeżeniem, a błędna ścieżka rysowana do miejsca błędu; źródło odrzucało cały obraz;
+    - `parser.go`, `elements_path.go`: `E` i `e+` w wykładnikach liczb ścieżki;
+    - `paint.go`: `fill-opacity` i `stroke-opacity` działają na gradient rysowany wzorcem;
+    - `svg.go` (`applyClipPath`): `clipPathUnits="objectBoundingBox"` bierze ramkę elementu, a nie jego atrybuty
+      `x`, `y`, `width`, `height`. Dla `<g>` i `<text>` ramki nie znamy: `clip-path` jest pomijany z ostrzeżeniem;
+  - `pdflib/model/functions.go` (`Matrix.Multiply`): iloczyn był poprawny tylko dla przesunięć i skalowania, więc
+    np. obrys gradientem w obróconym układzie miał zły kierunek;
+  - `pdflib/model/structure.go`: `AttributeUserProperties.Clone` gubiło wartości.
+
+  772 dokumenty HTML z `testdata/` (`documents`, `comparison`, `samples`, `regression`, `wpt`) dają
+  identyczne bajty przed zmianą (`98e4a85`) i po niej; porównanie poleceniem `gopdfgo`, 2026-12-25.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

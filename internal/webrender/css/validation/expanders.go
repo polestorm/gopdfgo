@@ -1047,6 +1047,9 @@ func _expandFont(_ string, _ pr.Shortand, tokens []Token) ([]namedTokens, error)
 	token = tokens[len(tokens)-1]
 	tokens = tokens[:len(tokens)-1]
 	if lit, ok := token.(pa.Literal); ok && lit.Value == "/" {
+		if len(tokens) == 0 { // gopdfgo: „font: 12px/” kończyło się paniką
+			return nil, ErrInvalidValue
+		}
 		token = tokens[len(tokens)-1]
 		tokens = tokens[:len(tokens)-1]
 		if lineHeight([]Token{token}, "") == nil {

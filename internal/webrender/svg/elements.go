@@ -5,6 +5,7 @@ import (
 	"io"
 	"math"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/polestorm/gopdfgo/internal/webrender/backend"
@@ -303,10 +304,13 @@ type path []pathItem
 func newPath(node *cascadedNode, context *svgContext) (drawable, error) {
 	out, err := context.pathParser.parsePath(node.attrs["d"])
 	if err != nil {
-		return nil, err
+		// gopdfgo: błędne dane ścieżki rysuje się do ostatniego poprawnego segmentu (SVG 2 § 9.5.4);
+		// źródło odrzucało cały obraz
+		logger.WarningLogger.Printf("SVG: invalid path data, drawn up to the error: %s", err)
+		out = slices.Clone(context.pathParser.path)
 	}
 
-	return path(out), err
+	return path(out), nil
 }
 
 func (p path) draw(dst backend.Canvas, _ *attributes, _ *SVGImage, _ drawingDims) []vertex {
