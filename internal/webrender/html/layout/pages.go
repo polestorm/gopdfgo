@@ -1301,12 +1301,13 @@ type pageGroup struct {
 func updatePageGroups(pageGroups *[]pageGroup, resumeAt tree.ResumeStack, nextPage tree.PageBreak, rootBox Box, blank bool) pr.Page {
 	// https://www.w3.org/TR/css-gcpm-3/#document-sequence-selectors
 	// Remove or increment page groups.
-	for i, pageGroup := range slices.Clone(*pageGroups) {
-		if includesResumeAt(resumeAt, pageGroup.resumeAt) {
-			(*pageGroups)[i].index += 1
-		} else {
-			*pageGroups = slices.Delete(*pageGroups, i, i+1)
-		}
+	// gopdfgo: źródło usuwało elementy według indeksów sprzed usunięcia, więc przy dwóch zakończonych
+	// grupach kończyło się paniką, a przy jednej liczyło strony niewłaściwej grupie
+	*pageGroups = slices.DeleteFunc(*pageGroups, func(group pageGroup) bool {
+		return !includesResumeAt(resumeAt, group.resumeAt)
+	})
+	for i := range *pageGroups {
+		(*pageGroups)[i].index++
 	}
 
 	// Add page groups.
@@ -1354,6 +1355,9 @@ func updatePageGroups(pageGroups *[]pageGroup, resumeAt tree.ResumeStack, nextPa
 
 	if blank {
 		// Page is blank, don’t create a new page group and return parent’s page name.
+		if parentElement == nil { // gopdfgo: wznowienie bez indeksu dziecka (np. siatka jako korzeń)
+			return currentElement.Box().Style.GetPage()
+		}
 		return parentElement.Box().Style.GetPage()
 	}
 

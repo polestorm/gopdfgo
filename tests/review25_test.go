@@ -51,6 +51,9 @@ func TestReviewNoPanic(t *testing.T) {
 		"aspect-ratio-empty":  `<svg width="9" height="9" viewBox="0 0 1 1" preserveAspectRatio=""></svg>`,
 		"aspect-ratio-broken": `<svg width="9" height="9" viewBox="0 0 1 1" preserveAspectRatio="xMid"></svg>`,
 		"short-trns":          `<img src="data:image/png;base64,` + shortTRNS() + `">`,
+		// znalezione przez FuzzRender: kilka grup stron kończy się na jednej stronie
+		"page-groups":     `<div style="page:a">a</div><div style="page:b"><div style="page:c">c<div style="page:d">d</div></div><div style="page:e">e</div></div><div style="page:f">f</div>`,
+		"blank-page-grid": `<style>html{display:grid}p{page:a;break-before:right}</style><p>a<p>b<p>c`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := htmlpdf.Render(context.Background(), []byte("<!DOCTYPE html>"+body), htmlpdf.Options{Fonts: testFonts(t)}); err != nil {

@@ -3191,6 +3191,9 @@ Wspólne dla obu katalogów:
     najwyżej 20 dzieci węzła drzewa; pętle po CID do 65535; paleta w obrazie wbudowanym; zamknięcie pliku po błędzie.
 
   772 dokumenty HTML z `testdata/` dają identyczne bajty przed zmianą (`95a11ed`) i po niej, 2026-12-25.
+- 2026-12-25, znalezione przez `htmlpdf.FuzzRender`: `webrender/html/layout/pages.go` (`updatePageGroups`): gdy na
+  jednej stronie kończyło się kilka grup stron (zagnieżdżone elementy z różnym `page`), usuwanie według nieaktualnych
+  indeksów dawało panikę albo zły licznik `:nth(n of nazwa)`.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 
