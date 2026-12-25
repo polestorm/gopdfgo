@@ -298,7 +298,9 @@ func (c *Output) SetBookmarks(root []backend.BookmarkNode) {
 // Wywoływać po narysowaniu stron, przed Finalize.
 func (c *Output) DisableImageInterpolation() {
 	for _, image := range c.cache.images {
-		image.Interpolate = false
+		if image != nil { // nil: obraz, którego nie udało się odczytać
+			image.Interpolate = false
+		}
 	}
 }
 

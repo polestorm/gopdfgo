@@ -1,13 +1,13 @@
 package pdf
 
 import (
-	"log"
 	"strings"
 
 	cs "github.com/polestorm/gopdfgo/internal/pdflib/contentstream"
 	"github.com/polestorm/gopdfgo/internal/pdflib/model"
 	"github.com/polestorm/gopdfgo/internal/webrender/backend"
 	"github.com/polestorm/gopdfgo/internal/webrender/css/parser"
+	"github.com/polestorm/gopdfgo/internal/webrender/logger"
 	"github.com/polestorm/gopdfgo/internal/webrender/matrix"
 	"github.com/polestorm/gopdfgo/internal/webrender/utils"
 )
@@ -523,11 +523,15 @@ func (g *group) DrawRasterImage(img backend.RasterImage, width fl, height fl) {
 		var err error
 		obj, _, err = cs.ParseImage(img.Content, img.MimeType)
 		if err != nil {
-			log.Printf("failed to process image: %s", err)
+			logger.WarningLogger.Printf("failed to process image: %s", err)
+			g.images[img.ID] = nil // gopdfgo: jedno ostrzeżenie i jedna próba na dokument
 			return
 		}
 		obj.Interpolate = img.Rendering == "auto"
 		g.images[img.ID] = obj
+	}
+	if obj == nil {
+		return
 	}
 
 	g.beginContent() // gopdfgo: zob. tagged.go

@@ -63,6 +63,9 @@ func (doc *Document) Clone() Document {
 // `encryption` is an optional encryption dictionary,
 // returned by `UseStandardEncryptionHandler`.
 func (doc *Document) Write(output io.Writer, encryption *Encrypt) error {
+	if encryption != nil && encryption.V == EaAES {
+		return ErrAESNotSupported
+	}
 	wr := newWriter(output, encryption)
 	if doc.Trailer.ContentID {
 		wr.digest = sha256.New()
@@ -102,6 +105,7 @@ func (doc *Document) WriteFile(filename string, encryption *Encrypt) error {
 	}
 	err = doc.Write(f, encryption)
 	if err != nil {
+		f.Close()
 		return err
 	}
 	err = f.Close()
@@ -322,8 +326,8 @@ func (cat Catalog) Clone() Catalog {
 	}
 
 	if cat.PageLabels != nil {
-		pl := out.PageLabels.Clone()
-		cat.PageLabels = &pl
+		pl := cat.PageLabels.Clone()
+		out.PageLabels = &pl // gopdfgo: klon trafiał do cat, więc kopia dzieliła drzewo z oryginałem
 	}
 	out.Outlines = cat.Outlines.clone(cache)
 	out.StructTreeRoot = cat.StructTreeRoot.clone(cache)

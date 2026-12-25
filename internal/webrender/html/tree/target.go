@@ -97,11 +97,20 @@ func (r ResumeStack) Remainder() (float64, bool) {
 
 // Unpack returns the first element and the corresponding stack.
 // It will panic if the stack is empty.
+//
+// gopdfgo: przy kilku kluczach wybieramy najmniejszy indeks dziecka, a klucz ujemny (zob. RemainderResume)
+// tylko wtedy, gdy indeksów nie ma; źródło brało klucz losowy (kolejność iteracji po mapie).
 func (r ResumeStack) Unpack() (int, ResumeStack) {
-	for k, v := range r {
-		return k, v
+	if len(r) == 0 {
+		panic("invalid use of Unpack on an empty stack")
 	}
-	panic("invalid use of Unpack on an empty stack")
+	first, found := 0, false
+	for k := range r {
+		if !found || (k < 0) == (first < 0) && k < first || k >= 0 && first < 0 {
+			first, found = k, true
+		}
+	}
+	return first, r[first]
 }
 
 func (r ResumeStack) String() string {

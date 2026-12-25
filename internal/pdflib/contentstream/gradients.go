@@ -160,7 +160,7 @@ func (gr GradientComplex) buildBaseGradients() (color, alpha model.BaseGradient,
 
 	alphaCouples := make([][2]Fl, len(alphas)-1)
 	colorCouples := make([][2][3]Fl, len(alphas)-1)
-	exponents := make([]int, len(alphas)-1)
+	exponents := make([]Fl, len(alphas)-1)
 	for i := range alphaCouples {
 		alphaCouples[i] = [2]Fl{alphas[i], alphas[i+1]}
 		colorCouples[i] = [2][3]Fl{
@@ -184,7 +184,11 @@ func (gr GradientComplex) buildBaseGradients() (color, alpha model.BaseGradient,
 	for i, v := range alphaCouples {
 		a0, a1 := v[0], v[1]
 		if a0 != 0 && a1 != 0 && v != ([2]Fl{1, 1}) {
-			exponents[i] = int(a0 / a1)
+			// gopdfgo: kolory przenikają się po przemnożeniu przez krycie (CSS Images 3 § 3.4.2), więc waga
+			// drugiego koloru to t·a1 / ((1-t)·a0 + t·a1). Funkcja potęgowa t^N jest z nią zgodna na
+			// końcach i w połowie odcinka dla N = log2(1 + a0/a1). Źródło brało a0/a1 obcięte do
+			// liczby całkowitej: dla rosnącego krycia N = 0, czyli jeden kolor na całym odcinku.
+			exponents[i] = Fl(math.Log2(1 + float64(a0)/float64(a1)))
 		}
 	}
 

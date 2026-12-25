@@ -231,12 +231,20 @@ func Render(ctx context.Context, html []byte, opts Options) (Result, error) {
 	if len(opts.Fonts) == 0 && !opts.SystemFonts {
 		return Result{}, ErrNoFonts
 	}
+	if err := checkStandards(opts.Conformance, opts.Accessibility); err != nil {
+		return Result{}, err
+	}
 	checked := opts // sprawdzenie przed kolejką; render przygotowuje opcje sam
 	if _, _, err := prepareFacturX(&checked); err != nil {
 		return Result{}, err
 	}
 	if _, err := backendAttachments(checked.Attachments); err != nil {
 		return Result{}, err
+	}
+	for _, a := range checked.Attachments { // pliki z HTML sprawdza render, gdy już je zna
+		if err := checkAttachments([]pdf.EmbeddedFile{{Name: a.Name, Data: a.Data}}, checked.Conformance); err != nil {
+			return Result{}, err
+		}
 	}
 	select {
 	case engineSlot <- struct{}{}:

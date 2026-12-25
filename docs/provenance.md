@@ -3168,6 +3168,29 @@ Wspólne dla obu katalogów:
 
   772 dokumenty HTML z `testdata/` (`documents`, `comparison`, `samples`, `regression`, `wpt`) dają
   identyczne bajty przed zmianą (`98e4a85`) i po niej; porównanie poleceniem `gopdfgo`, 2026-12-25.
+- 2026-12-25, runda 2 tego samego przeglądu. Testy: te same pliki oraz `webrender/html/tree/unpack_test.go`
+  i `webrender/text/hyphen/hyphen_test.go`. Zmienione pliki:
+  - `webrender/html/layout/grid.go`: elementy siatki o równym `order` zostają w kolejności dokumentu (CSS Grid 1
+    § 8.5); sortowanie było niestabilne;
+  - `webrender/html/tree/target.go` (`Unpack`): przy kilku kluczach najmniejszy indeks zamiast losowego;
+  - `webrender/svg/paint.go`: położenie stopnia gradientu nie jest mniejsze od największego poprzedniego, a dzieci
+    inne niż `<stop>` są pomijane (SVG 2 § 14.2.4);
+  - `pdflib/contentstream/gradients.go`, `pdflib/model/functions.go`: wykładnik przenikania kolorów o różnym kryciu
+    to log2(1 + a0/a1), liczba rzeczywista. Źródło brało a0/a1 obcięte do całkowitej, więc przy rosnącym kryciu
+    odcinek miał jeden kolor. To dalej przybliżenie: dokładne na końcach i w połowie odcinka;
+  - `webrender/images/crop.go`, `webrender/utils/utils.go`: identyfikatory obrazów mają 64 bity, a wycinka powstają
+    ze skrótu; dotąd dwa obrazy mogły dostać ten sam i jeden był rysowany treścią drugiego;
+  - `goweasyprint/pdf/page.go`, `pdf.go`, `text.go`: nieczytelny obraz i nieudane zmniejszenie fontu dają ostrzeżenie
+    w `Result.Warnings` (obraz raz na dokument); źródło pisało do dziennika procesu;
+  - `webrender/text/hyphen/`: wzorzec z podmianą liter bez indeksu i długości to błąd, nie panika; indeks podmiany
+    liczony od bieżącej litery (w źródle stałe -1), poza słowem pomijany. Dotyczy tylko słowników wywołującego;
+  - `webrender/text/engine_gotext.go` (`Metrics`): układ bez przebiegów nie sięga do fontu;
+  - `pdflib`, kod nieużywany przez `htmlpdf`: strumienie zaszyfrowanego pliku były zapisywane jawnie (`write.go`),
+    a AES (V 5) daje teraz `ErrAESNotSupported` zamiast nieczytelnego pliku; `/SubFilter`, `/Data`, `/V`, `/MH`, `/BE`
+    i akcja Launch mają poprawną składnię; `Clone` katalogu, celów i `EmbeddedTarget`; dziedziczenie `MediaBox`;
+    najwyżej 20 dzieci węzła drzewa; pętle po CID do 65535; paleta w obrazie wbudowanym; zamknięcie pliku po błędzie.
+
+  772 dokumenty HTML z `testdata/` dają identyczne bajty przed zmianą (`95a11ed`) i po niej, 2026-12-25.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

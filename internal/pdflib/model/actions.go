@@ -179,7 +179,7 @@ func (d DestinationExplicitIntern) clone(cache cloneCache) Destination {
 	if d.Page != nil {
 		out.Page = cache.pages[d.Page].(*PageObject)
 	}
-	return d
+	return out
 }
 
 // DestinationExplicitExtern is an explicit destination to a page
@@ -239,13 +239,15 @@ func (ac ActionRemoteGoTo) actionParams(pdf pdfWriter, ref Reference) string {
 		name = Name("GoToR")
 		dest = "/D " + ac.D.pdfDestination(pdf, ref)
 	}
-	return fmt.Sprintf("/S%s/D %s %s/NewWindow %v",
+	return fmt.Sprintf("/S%s%s %s/NewWindow %v",
 		name, dest, fs, ac.NewWindow)
 }
 
 func (ac ActionRemoteGoTo) clone(cache cloneCache) ActionType {
 	out := ac
-	out.D = ac.D.clone(cache)
+	if ac.D != nil { // nil: akcja Launch
+		out.D = ac.D.clone(cache)
+	}
 	out.F = ac.F.clone(cache).(*FileSpec)
 	return out
 }
@@ -270,7 +272,7 @@ func (r EmbeddedTarget) pdfString(pdf pdfWriter, context Reference) string {
 		out += "/A " + r.A.embeddedTargetAnnotString(pdf, context)
 	}
 	if r.T != nil {
-		out += "/T " + r.pdfString(pdf, context)
+		out += "/T " + r.T.pdfString(pdf, context) // gopdfgo: r.pdfString wołało samo siebie bez końca
 	}
 	return out + ">>"
 }
@@ -279,9 +281,9 @@ func (r *EmbeddedTarget) clone() *EmbeddedTarget {
 	if r == nil {
 		return nil
 	}
-	out := r
+	out := *r // gopdfgo: źródło kopiowało wskaźnik, więc klon był tym samym obiektem
 	out.T = r.T.clone()
-	return out
+	return &out
 }
 
 // EmbeddedTargetDest is either the page number (zero-based) in the current

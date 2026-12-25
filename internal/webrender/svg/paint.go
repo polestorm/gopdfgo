@@ -360,10 +360,11 @@ type gradient struct {
 
 // parse a linearGradient or radialGradient node
 func newGradient(node *cascadedNode) (out gradient, err error) {
-	out.positions = make([]Value, len(node.children))
-	out.colors = make([]parser.RGBA, len(node.children))
-	for i, child := range node.children {
-		out.positions[i], err = parseValue(child.attrs["offset"])
+	for _, child := range node.children {
+		if child.tag != "stop" { // gopdfgo: <desc>, <title>, <animate> nie są stopniami (SVG 2 § 14.2.4)
+			continue
+		}
+		position, err := parseValue(child.attrs["offset"])
 		if err != nil {
 			return out, err
 		}
@@ -379,7 +380,8 @@ func newGradient(node *cascadedNode) (out gradient, err error) {
 			return out, err
 		}
 
-		out.colors[i] = stopColor
+		out.positions = append(out.positions, position)
+		out.colors = append(out.colors, stopColor)
 	}
 
 	out.isUnitsUserSpace = node.attrs["gradientUnits"] == "userSpaceOnUse"
@@ -471,7 +473,7 @@ func (gr gradient) layout(node *svgNode, dims drawingDims, stroke bool) (laidOut
 	for i, p := range gr.positions {
 		pos := p.Resolve(dims.fontSize, 1)
 		positions[i] = max(pos, previousPos) // ensure positions is increasing
-		previousPos = pos
+		previousPos = positions[i]           // gopdfgo: największe dotąd położenie, nie surowe (SVG 2 § 14.2.4)
 	}
 	colors := append([]parser.RGBA(nil), gr.colors...)
 

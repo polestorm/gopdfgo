@@ -270,7 +270,7 @@ func parseSignedToken(token []byte, contentType asn1.ObjectIdentifier, pool []*x
 		return nil, nil, nil, timestampError("message-digest differs from the content digest")
 	}
 	signed := append([]byte{0x31}, si.SignedAttrs.FullBytes[1:]...)
-	alg := x509Algorithm(si.SignatureAlgorithm.Algorithm, si.DigestAlgorithm.Algorithm, signer.PublicKey)
+	alg := x509Algorithm(si.SignatureAlgorithm, si.DigestAlgorithm.Algorithm)
 	if alg == x509.UnknownSignatureAlgorithm {
 		return nil, nil, nil, timestampError("unsupported signature algorithm %v", si.SignatureAlgorithm.Algorithm)
 	}
@@ -415,8 +415,20 @@ func hashFor(oid asn1.ObjectIdentifier) (crypto.Hash, bool) {
 }
 
 // x509Algorithm zamienia algorytm podpisu CMS albo OCSP na x509.SignatureAlgorithm. CMS często podaje
-// sam algorytm klucza (rsaEncryption, id-ecPublicKey) i osobno skrót (RFC 5754 § 3).
-func x509Algorithm(sigOID, digestOID asn1.ObjectIdentifier, pub crypto.PublicKey) x509.SignatureAlgorithm {
+// sam algorytm klucza (rsaEncryption, id-ecPublicKey) i osobno skrót (RFC 5754 § 3). Dla RSASSA-PSS skrót
+// jest w parametrach algorytmu (RFC 4055 § 3.1); OCSP nie podaje go nigdzie indziej. Skrót MGF1 i długość
+// soli sprawdza sama weryfikacja: biblioteka standardowa wymaga tego samego skrótu i soli jego długości.
+func x509Algorithm(alg pkix.AlgorithmIdentifier, digestOID asn1.ObjectIdentifier) x509.SignatureAlgorithm {
+	sigOID := alg.Algorithm
+	if sigOID.Equal(oidRSAPSS) {
+		var params struct {
+			Hash pkix.AlgorithmIdentifier `asn1:"explicit,tag:0,optional"`
+		}
+		if _, err := asn1.Unmarshal(alg.Parameters.FullBytes, &params); err != nil {
+			return x509.UnknownSignatureAlgorithm
+		}
+		digestOID = params.Hash.Algorithm // brak pola to SHA-1, którego nie przyjmujemy
+	}
 	switch {
 	case sigOID.Equal(oidSHA1WithRSA):
 		return x509.SHA1WithRSA

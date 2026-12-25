@@ -23,6 +23,10 @@ var (
 	ErrNoSignatures = errors.New("sign: no signatures in the file")
 	// ErrNoTimestamp: the file has no timestamp (ArchiveDeadline).
 	ErrNoTimestamp = errors.New("sign: no timestamp in the file")
+	// ErrUnsupportedSignature: a signature of the file has no /SubFilter or one other than
+	// ETSI.CAdES.detached, adbe.pkcs7.detached and ETSI.RFC3161, so its certificates cannot be read and the
+	// validation data would be incomplete.
+	ErrUnsupportedSignature = errors.New("sign: unsupported signature format")
 )
 
 // ArchiveOptions describes the validation data and the document timestamp added to an already signed file
@@ -145,7 +149,8 @@ type inventory struct {
 }
 
 // readInventory odczytuje podpisy (/SubFilter /ETSI.CAdES.detached i /adbe.pkcs7.detached) oraz znaczniki
-// dokumentu (/ETSI.RFC3161) z pól podpisu i dane słownika DSS.
+// dokumentu (/ETSI.RFC3161) z pól podpisu i dane słownika DSS. Podpis bez /SubFilter (wpis opcjonalny,
+// ISO 32000-1 tabela 252) albo z innym to błąd: pominięty po cichu dawałby niepełny DSS.
 func readInventory(f *pdfFile) (*inventory, error) {
 	inv := &inventory{}
 	rootObj, err := f.resolve(f.trailer.get("Root"))
@@ -194,7 +199,12 @@ func readInventory(f *pdfFile) (*inventory, error) {
 		if br, ok := sig.get("ByteRange").(pdfArray); ok && len(br) == 4 {
 			at = f.intValue(br[1])
 		}
-		switch sig.get("SubFilter") {
+		subFilter, err := f.resolve(sig.get("SubFilter"))
+		if err != nil {
+			walkErr = err
+			return false
+		}
+		switch subFilter {
 		case pdfName("ETSI.RFC3161"):
 			tok, err := readToken(der, inv.pool)
 			if err != nil {
@@ -211,6 +221,13 @@ func readInventory(f *pdfFile) (*inventory, error) {
 			}
 			inv.pool = append(inv.pool, certs...)
 			entries = append(entries, entry{at: at, sig: s, name: full})
+		default:
+			reason := "no /SubFilter"
+			if name, ok := subFilter.(pdfName); ok {
+				reason = "/SubFilter /" + string(name)
+			}
+			walkErr = fmt.Errorf("%w: field %q: %s", ErrUnsupportedSignature, full, reason)
+			return false
 		}
 		return true
 	})

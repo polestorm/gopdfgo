@@ -41,8 +41,8 @@ func certification(t *testing.T, pdf []byte, fieldName string) Permission {
 	}
 	sigObj, _ := f.resolve(fieldSig)
 	sig := sigObj.(*pdfDict)
-	refs := references(f, sig, "DocMDP")
-	if len(refs) != 1 || refs[0].get("Type") != pdfName("SigRef") {
+	refs, err := references(f, sig, "DocMDP")
+	if err != nil || len(refs) != 1 || refs[0].get("Type") != pdfName("SigRef") {
 		t.Fatalf("/Reference podpisu certyfikującego: %v", sig.get("Reference"))
 	}
 	params := refs[0].get("TransformParams").(*pdfDict)

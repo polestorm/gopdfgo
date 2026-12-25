@@ -74,7 +74,7 @@ func (p PageTree) FlattenInherit() []PageObject {
 				copied.Resources = p.Resources
 			}
 			if copied.MediaBox == nil {
-				copied.MediaBox = nil
+				copied.MediaBox = p.MediaBox
 			}
 			out = append(out, copied.FlattenInherit()...)
 		case *PageObject:
@@ -84,7 +84,7 @@ func (p PageTree) FlattenInherit() []PageObject {
 				copied.Resources = p.Resources
 			}
 			if copied.MediaBox == nil {
-				copied.MediaBox = nil
+				copied.MediaBox = p.MediaBox
 			}
 			out = append(out, copied)
 		}

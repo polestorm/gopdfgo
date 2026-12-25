@@ -101,7 +101,7 @@ type MediaBitDepth struct {
 }
 
 func (m MediaBitDepth) Write() string {
-	return fmt.Sprintf("<<∕V %d /M %d>>", m.V, m.M)
+	return fmt.Sprintf("<</V %d /M %d>>", m.V, m.M)
 }
 
 type MediaScreenSize struct {
@@ -110,7 +110,7 @@ type MediaScreenSize struct {
 }
 
 func (m MediaScreenSize) Write() string {
-	return fmt.Sprintf("<<∕V %s /M %d>>", writeIntArray(m.V[:]), m.M)
+	return fmt.Sprintf("<</V %s /M %d>>", writeIntArray(m.V[:]), m.M)
 }
 
 // Table 292 – Entries in a software identifier dictionary
@@ -307,10 +307,10 @@ func (ms MediaClipData) mediaClipFields(pdf pdfWriter, ref Reference) string {
 		fields += "/Alt " + ms.Alt.Write(pdf, ref)
 	}
 	if ms.MH != "" {
-		fields += "/MH <</BU %s>>" + pdf.EncodeString(ms.MH, ByteString, ref)
+		fields += fmt.Sprintf("/MH <</BU %s>>", pdf.EncodeString(ms.MH, ByteString, ref))
 	}
 	if ms.BE != "" {
-		fields += "/BE <</BU %s>>" + pdf.EncodeString(ms.BE, ByteString, ref)
+		fields += fmt.Sprintf("/BE <</BU %s>>", pdf.EncodeString(ms.BE, ByteString, ref))
 	}
 	return fields
 }

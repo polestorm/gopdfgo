@@ -466,7 +466,7 @@ func (s SignatureDict) pdfString(pdf pdfWriter, fieldRef Reference) string {
 		b.fmt("/Filter %s", s.Filter)
 	}
 	if s.SubFilter != "" {
-		b.fmt("/SubFiler %s", s.SubFilter)
+		b.fmt("/SubFilter %s", s.SubFilter)
 	}
 	b.fmt("/Contents %s", pdf.EncodeString(s.Contents, HexString, fieldRef))
 	if len(s.Cert) != 0 {
@@ -551,7 +551,7 @@ type SignatureRefDict struct {
 }
 
 func (s SignatureRefDict) pdfString(pdf pdfWriter, ref Reference) string {
-	return fmt.Sprintf("<</TransformMethod %s/TransformParams %s/DigestMethod %s ∕Data %s>>",
+	return fmt.Sprintf("<</TransformMethod %s/TransformParams %s/DigestMethod %s /Data %s>>",
 		s.TransformMethod, s.TransformParams.transformParamsDict(pdf, ref), s.DigestMethod, pdf.catalog)
 }
 

@@ -124,7 +124,7 @@ func (f FunctionSampled) Clone() Function {
 type FunctionExpInterpolation struct {
 	C0 []Fl // length n, optional, default to 0
 	C1 []Fl // length n, optional, default to 1
-	N  int  // interpolation exponent (N=1 for linear interpolation)
+	N  Fl   // interpolation exponent (N=1 for linear interpolation)
 }
 
 // adds to the common arguments the specificities of a `ExpInterpolationFunction`
@@ -136,7 +136,7 @@ func (f FunctionExpInterpolation) pdfString(baseArgs map[Name]string) StreamHead
 		baseArgs["C1"] = writeFloatArray(f.C1)
 	}
 	baseArgs["FunctionType"] = "2"
-	baseArgs["N"] = strconv.Itoa(f.N)
+	baseArgs["N"] = FmtFloat(f.N)
 	return StreamHeader{Fields: baseArgs}
 }
 

@@ -773,7 +773,7 @@ type ImageColorSpaceIndexed struct {
 
 func (c ImageColorSpaceIndexed) Write() string {
 	return fmt.Sprintf("[/Indexed %s %d %s]",
-		model.ObjName(c.Base), c.Hival, c.Lookup)
+		model.ObjName(c.Base), c.Hival, model.EspaceHexString(c.Lookup))
 }
 
 func (c ImageColorSpaceIndexed) ToColorSpace() model.ColorSpace {

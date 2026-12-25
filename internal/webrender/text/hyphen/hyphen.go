@@ -115,8 +115,7 @@ func (h Hyphener) Iterate(word, prefix string) []string { return h.IterateRunes(
 // The returned slice contains the starts of each possibility.
 func (h Hyphener) IterateRunes(word []rune, prefix string) []string {
 	pos := h.positions(word)
-	L := len(pos)
-	out := make([]string, L)
+	out := make([]string, 0, len(pos))
 	wordIsUpper := true
 	for _, r := range word {
 		if !unicode.IsUpper(r) {
@@ -124,12 +123,15 @@ func (h Hyphener) IterateRunes(word []rune, prefix string) []string {
 		}
 	}
 
-	for i := L - 1; i >= 0; i-- { // reverse
+	for i := len(pos) - 1; i >= 0; i-- { // reverse
 		index := pos[i]
 		var subs string
 		if index.Data != nil { // get the nonstandard hyphenation data
 			data := *index.Data
 			data.Index += index.V
+			if data.Index < 0 || data.Index > len(word) { // gopdfgo: błędny indeks w słowniku wywołującego
+				continue
+			}
 			c1, _ := data.Changes[0], data.Changes[1]
 			if wordIsUpper {
 				c1 = strings.ToUpper(c1)
@@ -138,7 +140,7 @@ func (h Hyphener) IterateRunes(word []rune, prefix string) []string {
 		} else {
 			subs = string(word[:index.V])
 		}
-		out[L-1-i] = prefix + subs
+		out = append(out, prefix+subs)
 	}
 	return out
 }

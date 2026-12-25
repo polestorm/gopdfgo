@@ -2,6 +2,7 @@ package images
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/draw"
 	"image/png"
@@ -10,6 +11,7 @@ import (
 	"github.com/polestorm/gopdfgo/internal/webrender/backend"
 	pr "github.com/polestorm/gopdfgo/internal/webrender/css/properties"
 	"github.com/polestorm/gopdfgo/internal/webrender/text"
+	"github.com/polestorm/gopdfgo/internal/webrender/utils"
 )
 
 // Crop (gopdfgo) zwraca wycinek obrazu rastrowego jako osobny obraz. Służy do rysowania wycinków
@@ -49,7 +51,7 @@ func Crop(img Image, x, y, width, height int) (Image, bool) {
 	out.image.Content = bytes.NewReader(encoded.Bytes())
 	out.image.MimeType = "image/png"
 	// identyfikator wyznaczony przez obraz źródłowy i prostokąt: ten sam wycinek trafia do PDF raz
-	out.image.ID = raster.image.ID*31 + ((x*4099+y)*4099+width)*4099 + height + 1
+	out.image.ID = utils.Hash(fmt.Sprintf("crop %d %d %d %d %d", raster.image.ID, x, y, width, height))
 	out.intrinsicWidth, out.intrinsicHeight = pr.Float(rect.Dx()), pr.Float(rect.Dy())
 	out.intrinsicRatio = out.intrinsicWidth / out.intrinsicHeight
 	return out, true

@@ -51,6 +51,21 @@ const (
 // tagged mówi, czy norma wymaga PDF z tagami.
 func (a Accessibility) tagged() bool { return a == PDFUA1 }
 
+// checkStandards odrzuca nieznane wartości przed renderowaniem, żeby literówka nie kosztowała całej pracy.
+func checkStandards(conformance Conformance, accessibility Accessibility) error {
+	switch conformance {
+	case ConformanceNone, PDFA2b, PDFA2a, PDFA3b, PDFA3a:
+	default:
+		return fmt.Errorf("gopdfgo: unknown conformance %q", string(conformance))
+	}
+	switch accessibility {
+	case AccessibilityNone, PDFUA1:
+	default:
+		return fmt.Errorf("gopdfgo: unknown accessibility standard %q", string(accessibility))
+	}
+	return nil
+}
+
 // applyConformance uzupełnia dokument o to, czego wymaga wybrana norma PDF/A i norma dostępności;
 // files to wszystkie pliki osadzone w dokumencie (pdf.Output.EmbeddedFiles), fx to właściwości faktury
 // Factur-X do metadanych XMP albo nil (ADR 0034).

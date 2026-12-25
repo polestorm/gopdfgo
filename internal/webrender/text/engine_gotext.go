@@ -399,7 +399,7 @@ func (l TextLayoutGotext) Text() []rune { return l.text }
 
 // Metrics may return nil when [TextDecorationLine] is empty
 func (l TextLayoutGotext) Metrics() LineMetrics {
-	if l.Style.TextDecorationLine == 0 {
+	if l.Style.TextDecorationLine == 0 || l.store.len() == 0 { // gopdfgo: układ bez przebiegów nie ma fontu
 		return LineMetrics{}
 	}
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"fmt"
 	"hash/crc32"
 	"os/exec"
 	"strings"
@@ -16,7 +17,10 @@ import (
 // Błędy znalezione w przeglądzie kodu z 2026-12-25.
 
 // shortTRNS to obraz PNG 1x1 RGB z jednobajtowym blokiem tRNS (norma wymaga sześciu).
-func shortTRNS() string {
+func shortTRNS() string { return testPNG(0, []byte{0}) }
+
+// testPNG to obraz PNG 1x1 RGB: z przeplotem (interlace 1, wtedy z pustym IDAT) i z blokiem tRNS.
+func testPNG(interlace byte, trns []byte) string {
 	var b bytes.Buffer
 	chunk := func(name string, data []byte) {
 		_ = binary.Write(&b, binary.BigEndian, uint32(len(data)))
@@ -25,9 +29,15 @@ func shortTRNS() string {
 		_ = binary.Write(&b, binary.BigEndian, crc32.ChecksumIEEE(append([]byte(name), data...)))
 	}
 	b.WriteString("\x89PNG\r\n\x1a\n")
-	chunk("IHDR", []byte{0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0})
-	chunk("tRNS", []byte{0})
-	chunk("IDAT", []byte{0x78, 0x01, 0x01, 0x04, 0x00, 0xfb, 0xff, 0x00, 0x00, 0x80, 0x00, 0x01, 0x84, 0x00, 0x81})
+	chunk("IHDR", []byte{0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, interlace})
+	if trns != nil {
+		chunk("tRNS", trns)
+	}
+	if interlace != 0 {
+		chunk("IDAT", nil)
+	} else {
+		chunk("IDAT", []byte{0x78, 0x01, 0x01, 0x04, 0x00, 0xfb, 0xff, 0x00, 0x00, 0x80, 0x00, 0x01, 0x84, 0x00, 0x81})
+	}
 	chunk("IEND", nil)
 	return base64.StdEncoding.EncodeToString(b.Bytes())
 }
@@ -50,6 +60,62 @@ func TestReviewNoPanic(t *testing.T) {
 	}
 }
 
+// gridItems to siatka 40 elementów o podanym order; sorted zapisuje je od razu w kolejności order.
+func gridItems(order func(int) int, sorted bool) string {
+	var parts [2]strings.Builder
+	for i := range 40 {
+		o, part := order(i), 0
+		if sorted {
+			part = o
+		}
+		fmt.Fprintf(&parts[part], `<div style="order:%d;background:rgb(%d,%d,0)"></div>`, o, i*6, 255-i*6)
+	}
+	return `<div style="display:grid;grid-template-columns:repeat(5,40px);grid-auto-rows:20px">` + parts[0].String() + parts[1].String() + `</div>`
+}
+
+// Krycie rosnące w gradiencie dawało jeden kolor na całym odcinku (wykładnik obcięty do zera).
+func TestReviewGradientAlpha(t *testing.T) {
+	pdf := string(renderUncompressed(t, `<div style="height:50px;background:linear-gradient(to right,rgba(255,0,0,.25),rgba(0,0,255,.75))"></div>`))
+	if strings.Contains(pdf, "/N 0 ") || !strings.Contains(pdf, "/N 0.415") { // log2(1 + 1/3)
+		t.Error("zły wykładnik gradientu")
+	}
+}
+
+func renderUncompressed(t *testing.T, body string) []byte {
+	t.Helper()
+	result, err := htmlpdf.Render(context.Background(), []byte("<!DOCTYPE html>"+body), htmlpdf.Options{Fonts: testFonts(t), Uncompressed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result.PDF
+}
+
+// Obraz, którego nie da się odczytać dopiero przy zapisie, znikał z PDF bez ostrzeżenia w Result.Warnings.
+func TestReviewImageWarning(t *testing.T) {
+	img := `<img src="data:image/png;base64,` + testPNG(1, nil) + `">` // z przeplotem i pustą treścią
+	count := 0
+	for _, w := range renderString(t, "<!DOCTYPE html>"+img+`<p style="break-before:page">`+img).Warnings {
+		if strings.Contains(w.Message, "failed to process image") {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Errorf("%d ostrzeżeń zamiast jednego", count)
+	}
+}
+
+// Nieznana norma jest błędem przed renderowaniem, także gdy sam dokument by go nie dał.
+func TestReviewStandardsChecked(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, opts := range []htmlpdf.Options{{Conformance: "PDFA-2b"}, {Accessibility: "UA"}} {
+		opts.Fonts = testFonts(t)
+		if _, err := htmlpdf.Render(ctx, []byte("<p>a"), opts); err == nil || !strings.Contains(err.Error(), "unknown") {
+			t.Errorf("%v", err)
+		}
+	}
+}
+
 func TestReviewRendering(t *testing.T) {
 	if _, err := exec.LookPath("pdftoppm"); err != nil {
 		t.Skip("brak pdftoppm")
@@ -59,6 +125,9 @@ func TestReviewRendering(t *testing.T) {
 	svg := func(s string) string { return `<svg width="200" height="200" viewBox="0 0 200 200">` + s + `</svg>` }
 	counter := func(value, symbol string) string {
 		return `<style>@counter-style cyc{system:cyclic;symbols:A B C;suffix:""} p{counter-reset:c ` + value + `} p::before{content:` + symbol + `}</style><p>x</p>`
+	}
+	stops := func(s string) string {
+		return svg(`<linearGradient id="s">` + s + `</linearGradient><rect width="200" height="90" fill="url(#s)"/>`)
 	}
 	cases := []struct {
 		name, test, reference string
@@ -90,6 +159,13 @@ func TestReviewRendering(t *testing.T) {
 		// ścieżka jest rysowana do błędu
 		{"invalid-attribute", svg(`<g stroke="blue" stroke-width="9"><rect x="20" y="20" width="90" height="90" stroke-width="zzz" opacity="q" transform="foo(1)" fill="green"/></g>`),
 			svg(`<rect x="20" y="20" width="90" height="90" stroke="blue" stroke-width="9" fill="green"/>`), 0},
+		// CSS Grid 1 § 8.5: elementy o równym order zostają w kolejności dokumentu
+		{"grid-equal-order", gridItems(func(i int) int { return i % 2 }, false), gridItems(func(i int) int { return i % 2 }, true), 0},
+		// SVG 2 § 14.2.4: położenie stopnia nie jest mniejsze od największego poprzedniego; inne dzieci pomijamy
+		{"svg-stop-order", stops(`<stop offset="0.5" stop-color="red"/><stop offset="0.3" stop-color="lime"/><stop offset="0.4" stop-color="blue"/><stop offset="1" stop-color="black"/>`),
+			stops(`<stop offset="0.5" stop-color="red"/><stop offset="0.5" stop-color="lime"/><stop offset="0.5" stop-color="blue"/><stop offset="1" stop-color="black"/>`), 0},
+		{"svg-stop-siblings", stops(`<desc>x</desc><stop offset="0" stop-color="red"/><title>y</title><stop offset="1" stop-color="blue"/>`),
+			stops(`<stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>`), 0},
 		{"invalid-path", svg(`<path d="M10,10H90V90H10L5" fill="green"/>`), svg(`<path d="M10,10H90V90H10" fill="green"/>`), 0},
 	}
 	dir := t.TempDir()

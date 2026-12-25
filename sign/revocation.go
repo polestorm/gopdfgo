@@ -404,7 +404,7 @@ func checkOCSP(der []byte, cert, issuer *x509.Certificate) (ocspStatus, *x509.Ce
 	}
 	signature := basic.Signature.RightAlign()
 	verify := func(signer *x509.Certificate) bool {
-		alg := x509Algorithm(basic.SignatureAlgorithm.Algorithm, nil, signer.PublicKey)
+		alg := x509Algorithm(basic.SignatureAlgorithm, nil)
 		return alg != x509.UnknownSignatureAlgorithm && signer.CheckSignature(alg, basic.TBS.FullBytes, signature) == nil
 	}
 	var responder *x509.Certificate

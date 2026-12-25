@@ -45,71 +45,92 @@ type fieldLock struct {
 // readMDP odczytuje z pliku podpisy, /Perms /DocMDP katalogu i /FieldMDP podpisanych pól.
 func readMDP(f *pdfFile, root, form *pdfDict) (*mdpState, error) {
 	s := &mdpState{}
-	if perms, err := f.resolve(root.get("Perms")); err == nil {
-		if d, ok := perms.(*pdfDict); ok && d.get("DocMDP") != nil {
-			sigObj, err := f.resolve(d.get("DocMDP"))
-			if err != nil {
+	perms, err := f.resolve(root.get("Perms"))
+	if err != nil {
+		return nil, err
+	}
+	if d, ok := perms.(*pdfDict); ok && d.get("DocMDP") != nil {
+		sigObj, err := f.resolve(d.get("DocMDP"))
+		if err != nil {
+			return nil, err
+		}
+		s.certified = FormFilling // /P domyślnie 2 (tabela 254)
+		if sig, ok := sigObj.(*pdfDict); ok {
+			if p, found, err := s.transformP(f, sig, "DocMDP"); err != nil {
 				return nil, err
-			}
-			s.certified = FormFilling // /P domyślnie 2 (tabela 254)
-			if sig, ok := sigObj.(*pdfDict); ok {
-				if p, found, err := s.transformP(f, sig, "DocMDP"); err != nil {
-					return nil, err
-				} else if found {
-					s.certified = p
-				}
+			} else if found {
+				s.certified = p
 			}
 		}
 	}
 	if form == nil {
 		return s, nil
 	}
-	err := walkFields(f, form, func(_ string, _ pdfRef, field *pdfDict, ft pdfObject) bool {
+	var sigErr error
+	err = walkFields(f, form, func(_ string, _ pdfRef, field *pdfDict, ft pdfObject) bool {
 		if ft != pdfName("Sig") || !hasValue(field) {
 			return true
 		}
 		s.signed++
-		sigObj, err := f.resolve(field.get("V"))
-		if err != nil {
-			return true
-		}
-		if sig, ok := sigObj.(*pdfDict); ok {
-			// starszy zapis certyfikacji: /Reference z /DocMDP bez /Perms w katalogu
-			if p, found, _ := s.transformP(f, sig, "DocMDP"); found && s.certified == NotCertified {
-				s.certified = p
-			}
-			s.readFieldMDP(f, sig)
-		}
-		return true
+		sigErr = s.readSignature(f, field)
+		return sigErr == nil
 	})
-	return s, err
+	if err == nil {
+		err = sigErr
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
-// references zwraca słowniki /Reference podpisu o metodzie przekształcenia method.
-func references(f *pdfFile, sig *pdfDict, method pdfName) []*pdfDict {
+// readSignature odczytuje ograniczenia zapisane w podpisie pola field.
+func (s *mdpState) readSignature(f *pdfFile, field *pdfDict) error {
+	sigObj, err := f.resolve(field.get("V"))
+	if err != nil {
+		return err
+	}
+	sig, ok := sigObj.(*pdfDict)
+	if !ok {
+		return nil
+	}
+	// starszy zapis certyfikacji: /Reference z /DocMDP bez /Perms w katalogu
+	p, found, err := s.transformP(f, sig, "DocMDP")
+	if err != nil {
+		return err
+	}
+	if found && s.certified == NotCertified {
+		s.certified = p
+	}
+	return s.readFieldMDP(f, sig)
+}
+
+// references zwraca słowniki /Reference podpisu o metodzie przekształcenia method. Nieczytelny obiekt to
+// błąd, a nie brak ograniczeń: inaczej uszkodzony plik zdejmowałby zakaz zmian.
+func references(f *pdfFile, sig *pdfDict, method pdfName) ([]*pdfDict, error) {
 	refsObj, err := f.resolve(sig.get("Reference"))
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	refs, _ := refsObj.(pdfArray)
 	var out []*pdfDict
 	for _, r := range refs {
 		obj, err := f.resolve(r)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		if d, ok := obj.(*pdfDict); ok && d.get("TransformMethod") == method {
 			out = append(out, d)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // transformP odczytuje /P parametrów przekształcenia /DocMDP podpisu: 1–3, brak albo inna wartość to 2.
 func (s *mdpState) transformP(f *pdfFile, sig *pdfDict, method pdfName) (Permission, bool, error) {
-	refs := references(f, sig, method)
-	if len(refs) == 0 {
-		return 0, false, nil
+	refs, err := references(f, sig, method)
+	if err != nil || len(refs) == 0 {
+		return 0, false, err
 	}
 	params, err := f.resolve(refs[0].get("TransformParams"))
 	if err != nil {
@@ -126,31 +147,40 @@ func (s *mdpState) transformP(f *pdfFile, sig *pdfDict, method pdfName) (Permiss
 
 // readFieldMDP dopisuje do stanu pola zablokowane przez /FieldMDP podpisu (tabela 255: /Action /All,
 // /Include, /Exclude z tablicą /Fields pełnych nazw).
-func (s *mdpState) readFieldMDP(f *pdfFile, sig *pdfDict) {
-	for _, ref := range references(f, sig, "FieldMDP") {
+func (s *mdpState) readFieldMDP(f *pdfFile, sig *pdfDict) error {
+	refs, err := references(f, sig, "FieldMDP")
+	if err != nil {
+		return err
+	}
+	for _, ref := range refs {
 		paramsObj, err := f.resolve(ref.get("TransformParams"))
 		if err != nil {
-			continue
+			return err
 		}
 		params, ok := paramsObj.(*pdfDict)
 		if !ok {
 			continue
 		}
 		var names []string
-		if obj, err := f.resolve(params.get("Fields")); err == nil {
-			list, _ := obj.(pdfArray)
-			for _, item := range list {
-				if v, err := f.resolve(item); err == nil {
-					if str, ok := v.(pdfString); ok {
-						names = append(names, decodeText(str))
-					}
-				}
+		obj, err := f.resolve(params.get("Fields"))
+		if err != nil {
+			return err
+		}
+		list, _ := obj.(pdfArray)
+		for _, item := range list {
+			v, err := f.resolve(item)
+			if err != nil {
+				return err
+			}
+			if str, ok := v.(pdfString); ok {
+				names = append(names, decodeText(str))
 			}
 		}
 		if action, ok := params.get("Action").(pdfName); ok {
 			s.locks = append(s.locks, fieldLock{action: action, fields: names})
 		}
 	}
+	return nil
 }
 
 // isLocked mówi, czy pole o pełnej nazwie name jest zablokowane przez którąś blokadę /FieldMDP. Nazwa

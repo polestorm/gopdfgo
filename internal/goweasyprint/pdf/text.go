@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/md5"
 	"fmt"
-	"log"
 	"math"
 	"sort"
 	"strings"
@@ -305,7 +304,7 @@ func newFontFile(fontDesc backend.FontDescription, font pdfFont, content []byte)
 		}
 		contentS, err := subset(bytes.NewReader(content), set)
 		if err != nil {
-			log.Printf("font subsetting failed: %s", err)
+			logger.WarningLogger.Printf("font subsetting failed for %s: %s; embedding the whole font", fontDesc.Family, err)
 		} else {
 			content = contentS
 		}

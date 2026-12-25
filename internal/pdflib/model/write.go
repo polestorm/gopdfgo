@@ -383,10 +383,15 @@ func (w pdfWriter) WriteStream(content StreamHeader, stream []byte, ref Referenc
 	w.bytes([]byte(fmt.Sprintf("%d 0 obj\n", ref)))
 	// we first need to adjust the Length
 	if w.encrypt != nil && w.encrypt.EncryptionHandler != nil && !content.BypassCrypt {
-		// we must ensure we dont modify the original stream
-		// which may be a Stream.Content slice
-		stream = append([]byte(nil), stream...)
-		w.encrypt.EncryptionHandler.crypt(ref, stream)
+		// gopdfgo: crypt zwraca nowy bufor; źródło pomijało wynik i błąd, więc strumienie zaszyfrowanego
+		// pliku były zapisane jawnie, a czytnik „odszyfrowywał” je na śmieci
+		encrypted, err := w.encrypt.EncryptionHandler.crypt(ref, stream)
+		if err != nil && w.err == nil {
+			w.err = fmt.Errorf("failed to encrypt content: %w", err)
+		}
+		if stream != nil {
+			stream = encrypted
+		}
 		content.Fields["Length"] = strconv.Itoa(len(stream))
 	}
 	w.bytes(content.PDFContent())

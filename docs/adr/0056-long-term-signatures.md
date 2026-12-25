@@ -249,6 +249,15 @@ te same klucze co przy B-LT 2026-11-23, policzone dla każdego znacznika osobno:
 `QUAL_CERT_TRUSTED_LIST_REACHED`, `ADEST_ROBVPIIC`, `ARCH_IRTVBBA`, `LTV_ABSV`, `ARCH_LTVV`, `BSV_IXCVRC`
 i `QUAL_IS_ADES`. Wszystkie wynikają z łańcucha testowego spoza list zaufania UE.
 
+## Zmiana 2026-12-25 (przegląd kodu)
+
+- Podpis bez `/SubFilter` albo o nieobsługiwanym formacie (np. `/adbe.x509.rsa_sha1`) daje `ErrUnsupportedSignature`
+  w `AddDocumentTimestamp`, `AddValidationData`, `ArchiveDeadline` i przy poziomie B-LTA. Dotąd był pomijany po
+  cichu, więc plik dostawał niepełny DSS.
+- Odpowiedź OCSP podpisana RSASSA-PSS jest przyjmowana: skrót jest w parametrach algorytmu (RFC 4055 § 3.1).
+- Nieczytelne `/Perms`, `/Reference` albo `/TransformParams` to błąd podpisywania, a nie brak ograniczeń.
+- Strumień obiektów z `/N` większym od nagłówka jest odrzucany, a rozpakowany strumień struktury ma najwyżej 256 MiB.
+
 ## Dalej
 
 - Kampania fuzzera `FuzzArchiveInventory` na M5 Pro, według reguły globalnej. Wynik trafi tu, a nowe ziarna

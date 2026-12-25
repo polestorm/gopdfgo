@@ -1473,7 +1473,8 @@ func gridLayoutPass(context *layoutContext, box_ Box, bottomSpace pr.Float, skip
 	// 1.2 Process the items locked to a given row.
 	children := make([]Box, len(box.Children))
 	copy(children, box.Children)
-	sort.Slice(children, func(i, j int) bool { return children[i].Box().Style.GetOrder() < children[j].Box().Style.GetOrder() })
+	// stabilnie: elementy o równym order zostają w kolejności dokumentu (CSS Grid 1 § 8.5)
+	sort.SliceStable(children, func(i, j int) bool { return children[i].Box().Style.GetOrder() < children[j].Box().Style.GetOrder() })
 	for _, child := range children {
 		if _, has := childrenPositions[child]; has {
 			continue

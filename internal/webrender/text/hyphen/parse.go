@@ -147,6 +147,9 @@ type alternativeParser struct {
 
 func newAlternativeParser(pattern, alternative string) (*alternativeParser, error) {
 	alternatives := strings.Split(alternative, ",")
+	if len(alternatives) != 3 {
+		return nil, fmt.Errorf("invalid alternative %q: expected change,index,cut", alternative)
+	}
 	change := alternatives[0]
 	changes := strings.Split(change, "=")
 	if len(changes) != 2 {
@@ -170,7 +173,7 @@ func newAlternativeParser(pattern, alternative string) (*alternativeParser, erro
 }
 
 func (p *alternativeParser) parse(c rune) dataOrInt {
-	p.Index = -1
+	p.Index-- // gopdfgo: położenie zmiany względem bieżącej litery (jak pyphen); źródło miało tu stałe -1
 	v := int(c - '0')
 	var data *complexHyphenation
 	if v&1 != 0 {

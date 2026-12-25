@@ -53,10 +53,13 @@ func NewSet(values ...string) Set {
 }
 
 // Hash creates an ID from a string.
+//
+// gopdfgo: 64 bity; przy 32 dwa różne obrazy dokumentu mogły dostać ten sam identyfikator, a wtedy
+// drugi z nich był rysowany treścią pierwszego.
 func Hash(s string) int {
-	h := fnv.New32()
+	h := fnv.New64a()
 	h.Write([]byte(s))
-	return int(h.Sum32())
+	return int(h.Sum64())
 }
 
 func IsIn(l []string, s string) bool {

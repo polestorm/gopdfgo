@@ -134,3 +134,34 @@ func TestUnicode(t *testing.T) {
 		t.Fatal()
 	}
 }
+
+// gopdfgo: węgierskie „eddze” dzieli się „edz-dze”: zmiana zaczyna się dwa znaki przed miejscem podziału.
+func TestAlternativeIndex(t *testing.T) {
+	data, err := parseHyphDicBytes([]byte("UTF-8\nd3d1ze/dz=,1,1\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dic := Hyphener{hd: hyphDic{data: data, cache: map[string][]dataOrInt{}}, left: 1, right: 1}
+	if got := dic.Iterate("eddze", ""); !reflect.DeepEqual(got, []string{"edz", "edz"}) {
+		t.Fatal(got)
+	}
+}
+
+// gopdfgo: błędny słownik wywołującego kończył renderowanie paniką.
+func TestBrokenAlternative(t *testing.T) {
+	for _, line := range []string{"a1b=c/d=e", "a1b/d=e,1", "a1b/d=e,1,1,1", "a1b/d=e,x,1"} {
+		if err := SetUserDictionaries(map[string][]byte{"xx": []byte(line)}); err == nil {
+			t.Errorf("%q bez błędu", line)
+		}
+	}
+	for _, line := range []string{"a1b/d=e,99,1", "a1b/d=e,-99,1"} {
+		data, err := parseHyphDicBytes([]byte(line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		dic := Hyphener{hd: hyphDic{data: data, cache: map[string][]dataOrInt{}}, left: 1, right: 1}
+		if got := dic.Iterate("xabx", ""); len(got) != 0 {
+			t.Errorf("%q: %v", line, got)
+		}
+	}
+}

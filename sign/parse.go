@@ -345,7 +345,9 @@ func (f *pdfFile) objectStream(num int) ([]pdfObject, error) {
 		return nil, err
 	}
 	n, first := f.intValue(stream.dict.get("N")), f.intValue(stream.dict.get("First"))
-	if n < 0 || first < 0 || first > len(data) {
+	// każdy obiekt ma w nagłówku dwie liczby z odstępami, więc /N większe od nagłówka jest błędne
+	// (i mogłoby zarezerwować dowolnie dużo pamięci)
+	if n < 0 || first < 0 || first > len(data) || n > first {
 		return nil, malformed("invalid object stream %d", num)
 	}
 	header := &lexer{data: data[:first]}
@@ -444,6 +446,10 @@ func (f *pdfFile) intValue(obj pdfObject) int {
 	return -1
 }
 
+// maxStructureStream ogranicza rozpakowany strumień (odsyłacze, obiekty, dane DSS): wiersz odsyłacza ma
+// kilkanaście bajtów, więc 256 MiB wystarcza na kilkanaście milionów obiektów, a spreparowany plik nie zajmie całej pamięci.
+const maxStructureStream = 256 << 20
+
 // decodeStream rozkodowuje strumień odsyłaczy albo obiektów: FlateDecode z predyktorami PNG
 // (§ 7.4.4) albo brak filtra. Innych filtrów te strumienie w praktyce nie mają.
 func (f *pdfFile) decodeStream(stream *pdfStream) ([]byte, error) {
@@ -472,9 +478,12 @@ func (f *pdfFile) decodeStream(stream *pdfStream) ([]byte, error) {
 	if err != nil {
 		return nil, malformed("FlateDecode: %v", err)
 	}
-	data, err := io.ReadAll(r)
+	data, err := io.ReadAll(io.LimitReader(r, maxStructureStream+1))
 	if err != nil && len(data) == 0 {
 		return nil, malformed("FlateDecode: %v", err)
+	}
+	if len(data) > maxStructureStream {
+		return nil, malformed("structure stream larger than %d bytes", maxStructureStream)
 	}
 	dict, ok := params.(*pdfDict)
 	if !ok {

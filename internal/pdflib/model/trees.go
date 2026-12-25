@@ -523,7 +523,7 @@ func NewIDTree(ids map[string]*StructureElement) IDTree {
 		}
 
 		// too many names: we split the list into subtrees
-		sizeChunk := len(keys) / (maxKidLength - 1) // so that we have at most maxKidLength
+		sizeChunk := (len(keys) + maxKidLength - 1) / maxKidLength // so that we have at most maxKidLength
 		for _, chunk := range splitStrings(keys, sizeChunk) {
 			node.Kids = append(node.Kids, walk(chunk))
 		}
@@ -720,7 +720,7 @@ func NewParentTree(parents map[int]NumToParent) ParentTree {
 		}
 
 		// too many keys: we split the list into subtrees
-		sizeChunk := len(keys) / (maxKidLength - 1) // so that we have at most maxKidLength
+		sizeChunk := (len(keys) + maxKidLength - 1) / maxKidLength // so that we have at most maxKidLength
 		for _, chunk := range splitInts(keys, sizeChunk) {
 			node.Kids = append(node.Kids, walk(chunk))
 		}

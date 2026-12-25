@@ -6,6 +6,7 @@ import (
 	"crypto/md5"
 	"crypto/rc4"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -202,6 +203,10 @@ func (e EncryptionPublicKey) encryptionAddFields() string {
 func (e EncryptionPublicKey) Clone() EncryptionHandler {
 	return append(EncryptionPublicKey(nil), e...)
 }
+
+// ErrAESNotSupported (gopdfgo): the writer only implements RC4. Writing an AES dictionary (V 5) over
+// RC4 data gave a file that no reader could decrypt.
+var ErrAESNotSupported = errors.New("writing AES encrypted files (V 5) is not supported")
 
 type EncryptionStandard struct {
 	R uint8    // 2, 3, 4 or 5

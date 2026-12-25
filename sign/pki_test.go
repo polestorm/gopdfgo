@@ -47,6 +47,7 @@ type testPKI struct {
 	tsaMode    string
 	useTSA2    bool            // tokeny podpisuje tsa2
 	delegated  bool            // OCSP podpisuje responder zamiast urzędu
+	pss        bool            // OCSP podpisany RSASSA-PSS zamiast PKCS #1 v1.5
 	revoked    map[string]bool // numery seryjne unieważnione
 	requests   map[string]int  // liczba żądań: tsa, ocsp, crl
 	serial     int64
@@ -336,7 +337,7 @@ func (p *testPKI) ocspResponse(request []byte) ([]byte, error) {
 	}
 	p.mu.Lock()
 	revoked := p.revoked[id.SerialNumber.String()]
-	delegated := p.delegated
+	delegated, pss := p.delegated, p.pss
 	p.mu.Unlock()
 	status := []byte{0x80, 0x00} // good [0] IMPLICIT NULL
 	if revoked {
@@ -351,11 +352,18 @@ func (p *testPKI) ocspResponse(request []byte) ([]byte, error) {
 		generalizedTime(signingTime.Add(time.Minute)), derTLV(0xa0, generalizedTime(signingTime.Add(24*time.Hour))))
 	tbs := derSequence(derTLV(0xa2, derOctets(keyHash[:])), generalizedTime(signingTime.Add(time.Minute)), derSequence(single))
 	sum := sha256.Sum256(tbs)
-	sig, err := signer.key.Sign(rand.Reader, sum[:], crypto.SHA256)
+	var signOpts crypto.SignerOpts = crypto.SHA256
+	sigAlg := derSequence(derOID(oidSHA256WithRSA), derNull)
+	if pss {
+		signOpts = &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash, Hash: crypto.SHA256}
+		hash := derSequence(derOID(oidSHA256), derNull) // RFC 4055 § 3.1
+		sigAlg = derSequence(derOID(oidRSAPSS), derSequence(derTLV(0xa0, hash),
+			derTLV(0xa1, derSequence(derOID(asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 1, 8}), hash)), derTLV(0xa2, []byte{2, 1, 32})))
+	}
+	sig, err := signer.key.Sign(rand.Reader, sum[:], signOpts)
 	if err != nil {
 		return nil, err
 	}
-	sigAlg := derSequence(derOID(oidSHA256WithRSA), derNull)
 	if _, ok := signer.key.(*ecdsa.PrivateKey); ok {
 		sigAlg = derSequence(derOID(oidECDSAWithSHA256))
 	}

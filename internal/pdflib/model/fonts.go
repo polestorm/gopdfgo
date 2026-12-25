@@ -705,13 +705,13 @@ type CIDWidthRange struct {
 }
 
 func (c CIDWidthRange) Widths(out map[CID]Fl) {
-	for r := c.First; r <= c.Last; r++ {
-		out[r] = c.Width
+	for r := int(c.First); r <= int(c.Last); r++ { // int: CID (uint16) zawijał się przy Last = 65535
+		out[CID(r)] = c.Width
 	}
 }
 
 func (c CIDWidthRange) String() string {
-	return fmt.Sprintf("%d %d %f", c.First, c.Last, c.Width)
+	return fmt.Sprintf("%d %d %s", c.First, c.Last, FmtFloat(c.Width))
 }
 
 // Clone return a deep copy of `c`, with concrete type `CIDWidthRange`
@@ -771,8 +771,8 @@ type CIDVerticalMetricRange struct {
 }
 
 func (c CIDVerticalMetricRange) VerticalMetrics(out map[CID]VerticalMetric) {
-	for r := c.First; r <= c.Last; r++ {
-		out[r] = c.VerticalMetric
+	for r := int(c.First); r <= int(c.Last); r++ {
+		out[CID(r)] = c.VerticalMetric
 	}
 }
 
