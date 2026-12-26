@@ -3236,6 +3236,16 @@ Wspólne dla obu katalogów:
   - element wyrównany do środka albo końca linii, który zaczyna się poniżej strony, przechodzi na następną bez układania
     na tej, a jego dalszy ciąg stoi na górze strony (CSS Fragmentation 3 § 5.1); wcześniej jego treść ginęła;
   - rozciągnięta siatka dostaje resztę wysokości linii jako samo tło (układ siatki kończył się paniką).
+- 2026-12-26, znalezione przez `htmlpdf.FuzzRender` i przy jego poprawianiu: `webrender/html/layout/flex.go`, kontener
+  flex dzielony między strony:
+  - wznawianie `row-reverse` i `column-reverse` napisane od nowa: w źródle indeksy dalszego ciągu były pomylone, co
+    zwykle kończyło się paniką; wiersz odwrócony dzieli się teraz równolegle jak zwykły, a kolumna odwrócona pamięta stan
+    całej linii (`columnReverseResume`);
+  - dalszy ciąg kontenera jest mierzony bez górnego marginesu, obramowania i dopełnienia (CSS Fragmentation 3 § 5.4);
+    w źródle z nimi, więc ten sam fragment kolumny powtarzał się na kolejnych stronach, a reszta dokumentu ginęła;
+  - dalszy ciąg elementu kolumny stoi na górze fragmentu także przy `justify-content: flex-end` (§ 5.1);
+  - dzieci pozycjonowane bezwzględnie należą do pierwszego fragmentu; w źródle były rysowane na każdej stronie;
+  - wznowienie treści wylewającej się z elementu kolumny nie jest brane za stan linii (błąd gopdfgo).
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

@@ -339,6 +339,11 @@ func flexLayout(context *layoutContext, box_ Box, bottomSpace pr.Float, skipStac
 	if parentBox.MarginTopTruncated { // gopdfgo: zob. BoxFields.MarginTopTruncated
 		parentBox.MarginTop = pr.Float(0)
 	}
+	// gopdfgo: dalszy ciąg kontenera nie ma górnego marginesu, obramowania i dopełnienia (CSS Fragmentation 3
+	// § 5.4); od parentBox zależą położenia elementów w układach próbnych. W źródle elementy były mierzone niżej
+	// o te odstępy, więc przy dużym dopełnieniu nie mieściły się na stronie, dostawały za małą wysokość i ten sam
+	// fragment powtarzał się na kolejnych stronach, a reszta dokumentu ginęła.
+	parentBox_.RemoveDecoration(parentBox, !is_start, false)
 	// gopdfgo: wysokość nadana kontenerowi z zewnątrz (rozciągnięcie w osi
 	// poprzecznej kontenera nadrzędnego) jest określona i służy za podstawę
 	// procentów jego elementów (CSS Flexbox 1 § 9.4, krok 11). Źródło wracało
@@ -399,29 +404,60 @@ func flexLayout(context *layoutContext, box_ Box, bottomSpace pr.Float, skipStac
 	}
 	sort.SliceStable(children, func(i, j int) bool { return orderOf(children[i]) < orderOf(children[j]) })
 
+	// gopdfgo: indexes to indeksy pozostałych dzieci w pełnej liście (po sortowaniu według order), a skip to
+	// indeks dziecka, od którego zaczyna się ten fragment.
+	columnReverse := box.Style.GetFlexDirection() == "column-reverse"
+	childrenCount := len(children)
+	indexes := make([]int, 0, childrenCount)
 	var skip int
 	if remainderOnly {
 		// elementy skończyły się na wcześniejszej stronie: zostaje sama reszta wysokości kontenera
 		skip, children = len(box.Children), nil
 	} else if skipStack != nil {
 		skip, skipStack = skipStack.Unpack()
-		if strings.HasSuffix(string(box.Style.GetFlexDirection()), "-reverse") {
-			children = children[:skip+1]
-		} else {
-			children = children[skip:]
+		var lineState map[int]tree.ResumeStack
+		if columnReverse {
+			// kolumna odwrócona: zostały elementy linii, które na poprzedniej stronie się nie zmieściły (stoją
+			// w dokumencie przed już ułożonymi), i dalsze linie; zob. columnReverseResume
+			lineState = parallelLineState(skipStack)
+			skipStack = nil
 		}
+		remaining := make([]Box, 0, len(children))
+		for index := skip; index < len(children); index++ {
+			resume, inLine := lineState[index]
+			// pozycjonowane dzieci należą do pierwszego fragmentu kontenera; w źródle były rysowane znowu
+			// na każdej następnej stronie
+			if inLine && resume == nil || children[index].Box().IsAbsolutelyPositioned() {
+				continue
+			}
+			if len(resume) != 0 {
+				skip, skipStack = index, resume
+			}
+			remaining = append(remaining, children[index])
+			indexes = append(indexes, index)
+		}
+		children = remaining
 	} else {
 		skipStack = nil
 	}
+	if skipStack == nil && is_start {
+		for index := range children {
+			indexes = append(indexes, index)
+		}
+	}
+	startsContainer := skip == 0 && (is_start || !columnReverse)
 
 	// gopdfgo: wznowienie linii, w której elementy dzieliły się między strony równolegle (zob. lineResume
 	// niżej). Elementy, które skończyły się na poprzedniej stronie, zastępujemy pustymi pudełkami dopiero po
 	// wyznaczeniu rozmiarów głównych (przed krokiem 7), żeby pozostałe zachowały swoje miejsce i szerokość.
-	lineSkip := parallelLineState(skipStack)
+	var lineSkip map[int]tree.ResumeStack
+	if main == pr.PWidth { // w kolumnie ujemny klucz to wznowienie samego elementu (tree.OverflowResume)
+		lineSkip = parallelLineState(skipStack)
+	}
 	if lineSkip != nil {
 		skipStack = nil
 		for position, child := range children {
-			resume, inLine := lineSkip[position+skip]
+			resume, inLine := lineSkip[indexes[position]]
 			if !inLine || !child.Box().IsFlexItem {
 				continue
 			}
@@ -438,7 +474,7 @@ func flexLayout(context *layoutContext, box_ Box, bottomSpace pr.Float, skipStac
 	// rozmiar główny został już ustalony na pierwszej stronie (CSS Flexbox 1 § 12: podział nie zmienia
 	// rozmiarów). W źródle był mierzony od nowa i rósł o wolne miejsce, które w układzie bez podziału
 	// przypadało dalszym elementom.
-	if main == pr.PHeight && lineSkip == nil && skipStack != nil && len(children) > 0 && children[0].Box().IsFlexItem {
+	if resumed := slices.Index(indexes, skip); main == pr.PHeight && lineSkip == nil && skipStack != nil && resumed >= 0 && children[resumed].Box().IsFlexItem {
 		remaining, ok := skipStack.Remainder()
 		if !ok {
 			var fixed pr.Float
@@ -446,17 +482,20 @@ func flexLayout(context *layoutContext, box_ Box, bottomSpace pr.Float, skipStac
 			remaining = float64(fixed)
 		}
 		if ok {
-			children[0] = frozenColumnItem(children[0], pr.Float(remaining))
+			children[resumed] = frozenColumnItem(children[resumed], pr.Float(remaining))
 		}
 	}
-	pickSkip := func(index int, first tree.ResumeStack) tree.ResumeStack {
+	pickSkip := func(index int) tree.ResumeStack {
 		if lineSkip != nil {
 			if resume := lineSkip[index]; len(resume) != 0 {
 				return resume
 			}
 			return nil
 		}
-		return first
+		if index == skip {
+			return skipStack
+		}
+		return nil
 	}
 	// finishedBefore: element, który skończył się na wcześniejszej stronie
 	finishedBefore := func(index int) bool {
@@ -493,8 +532,6 @@ func flexLayout(context *layoutContext, box_ Box, bottomSpace pr.Float, skipStac
 		context.flexPushOffset[context.keepResumeKey(marker)] = max(top-pageEdge, 0)
 		pushed[index] = marker
 	}
-
-	childSkipStack := skipStack
 
 	// resolve gaps and stores it into rowGap.Value
 	if rowGap.Tag == pr.Normal {
@@ -703,7 +740,7 @@ restartCollapsed:
 			}
 			context.flexMeasuring++
 			newChild, _, _ = blockLevelLayout(context, newChild.(bo.BlockLevelBoxITF),
-				bottomSpace, pickSkip(index+skip, childSkipStack), parentBox, pageIsEmpty, nil, nil, nil, false, -1)
+				bottomSpace, pickSkip(indexes[index]), parentBox, pageIsEmpty, nil, nil, nil, false, -1)
 			context.flexMeasuring--
 			var contentSize pr.Float
 			if newChild != nil {
@@ -775,7 +812,7 @@ restartCollapsed:
 			}
 			context.flexMeasuring++
 			measured, _, _ := blockLevelLayout(context, probe.(bo.BlockLevelBoxITF),
-				bottomSpace, pickSkip(index+skip, childSkipStack), parentBox, pageIsEmpty, nil, nil, nil, false, -1)
+				bottomSpace, pickSkip(indexes[index]), parentBox, pageIsEmpty, nil, nil, nil, false, -1)
 			context.flexMeasuring--
 			if measured != nil {
 				content := measured.Box().Height.V()
@@ -983,7 +1020,7 @@ restartCollapsed:
 				var tmp blockLayout
 				context.flexMeasuring++
 				newChild_, tmp, _ = blockLevelLayout(
-					context, newChild_.(bo.BlockLevelBoxITF), bottomSpace, pickSkip(index+skip, childSkipStack), parentBox,
+					context, newChild_.(bo.BlockLevelBoxITF), bottomSpace, pickSkip(indexes[index]), parentBox,
 					pageIsEmpty, absoluteBoxes, fixedBoxes, nil, false, -1)
 				context.flexMeasuring--
 				if newChild_ != nil {
@@ -1008,8 +1045,6 @@ restartCollapsed:
 			child.HypotheticalMainSize = max(child.MinHeight.V(), min(child.FlexBaseSize, child.MaxHeight.V()))
 		}
 
-		// Skip stack is only for the first child
-		childSkipStack = nil
 	}
 
 	// 4 Determine the main size of the flex container using the rules of the formatting
@@ -1058,7 +1093,7 @@ restartCollapsed:
 	mainSize := getAttr(box, main, "")
 
 	for i_, child_ := range children {
-		i := i_ + skip
+		i := indexes[i_]
 		child := child_.Box()
 		if !child.IsFlexItem {
 			continue
@@ -1309,7 +1344,6 @@ restartCollapsed:
 
 	// 7 Determine the hypothetical cross size of each item.
 	var newFlexLines []flexLine
-	childSkipStack = skipStack
 	for _, line := range flexLines {
 		var newFlexLine flexLine
 		for _, v := range line.line {
@@ -1324,7 +1358,7 @@ restartCollapsed:
 			}
 			// TODO: Find another way than calling block_level_layout_switch.
 			newChild_ := child_.Copy()
-			itemSkip := pickSkip(v.index, childSkipStack)
+			itemSkip := pickSkip(v.index)
 			newChild_, tmp, _ := blockLevelLayoutSwitch(context, newChild_.(bo.BlockLevelBoxITF), -pr.Inf, itemSkip,
 				parentBox, pageIsEmpty, absoluteBoxes, fixedBoxes, new([]pr.Float), discard, -1)
 			// gopdfgo: dalszy ciąg elementu nie ma górnego marginesu, obramowania ani dopełnienia (CSS
@@ -1372,8 +1406,6 @@ restartCollapsed:
 
 			newFlexLine.line = append(newFlexLine.line, indexedBox{index: v.index, box: child_, measured: newChild_})
 
-			// Skip stack is only for the first child
-			childSkipStack = nil
 		}
 		if len(newFlexLine.line) != 0 {
 			newFlexLines = append(newFlexLines, newFlexLine)
@@ -2125,13 +2157,12 @@ restartCollapsed:
 			}
 		}
 	}
-	childSkipStack = skipStack
 	finalLines := make([][]Box, len(flexLines)) // pudełka po ostatecznym układzie, według linii
 	// gopdfgo: w wierszu elementy jednej linii dzielą się między strony równolegle (CSS Flexbox 1 § 12):
 	// gdy jeden przechodzi na następną stronę, pozostałe z tej linii nadal są układane na bieżącej.
 	// W źródle układ linii kończył się na pierwszym podzielonym elemencie, a jego sąsiedzi trafiali
 	// dopiero na ostatnią stronę.
-	parallel := main == pr.PWidth && !strings.HasSuffix(string(box.Style.GetFlexDirection()), "-reverse") &&
+	parallel := main == pr.PWidth &&
 		context.flexMeasuring == 0 && bottomSpace > -pr.Inf
 	lineResume := map[int]tree.ResumeStack{}
 	// gopdfgo: elementy linii, które nie mieszczą się na stronie i same się nie dzielą, przechodzą na
@@ -2146,13 +2177,25 @@ restartCollapsed:
 	// razie następny element zaczynał się za pełną wysokością i przechodził na kolejną stronę (testy WPT
 	// css-page/monolithic-overflow-005, -007).
 	var columnShift pr.Float
+	// gopdfgo: dalszy ciąg elementu stoi na górze fragmentu kolumny, a następne za nim, także przy justify-content:
+	// flex-end i w kolumnie odwróconej (CSS Fragmentation 3 § 5.1). Bez tego element ustawiony od nowa względem końca
+	// kontenera wystawał ponad stronę albo zaczynał się poniżej niej i ten sam fragment powtarzał się na kolejnych.
+	if !is_start && main == pr.PHeight && len(flexLines) != 0 && flexLines[0].line[0].box.Box().IsFlexItem {
+		first := flexLines[0].line[0]
+		shift := box.ContentBoxY() - first.box.Box().PositionY
+		if shift > 0 || shift < 0 && pickSkip(first.index) != nil {
+			for _, v := range flexLines[0].line {
+				v.box.Translate(0, shift, false)
+			}
+		}
+	}
 	for lineIndex, line := range flexLines {
 		// gopdfgo: wymuszony podział strony między liniami kontenera wierszowego: break-before na elemencie
 		// tej linii albo break-after na elemencie poprzedniej (CSS Flexbox 1 § 12, CSS Break 3 § 3.1).
 		// Źródło ignorowało te właściwości na elementach flex.
 		if lineIndex > 0 && len(box.Children) > flexItemsBefore && context.flexMeasuring == 0 && bottomSpace > -pr.Inf &&
 			main == pr.PWidth && forcedBreakBetweenFlexLines(context, flexLines[lineIndex-1], line) {
-			resumeAt = tree.ResumeStack{line.line[0].index: nil}
+			resumeAt = tree.ResumeStack{firstIndex(line): nil}
 			break
 		}
 		lineStartsFragment := len(box.Children) == flexItemsBefore
@@ -2170,7 +2213,7 @@ restartCollapsed:
 				}
 			}
 			if anyItem && lineTop >= pageEdge && !lineStartsFragment {
-				resumeAt = tree.ResumeStack{line.line[0].index: nil}
+				resumeAt = tree.ResumeStack{firstIndex(line): nil}
 				break
 			}
 		}
@@ -2193,10 +2236,9 @@ restartCollapsed:
 				// przed nim, ginęło.
 				if highestItem < pageEdge && itemTop(child) >= pageEdge && mayPush(i, itemTop(child)) {
 					pushItem(linePushed, i, itemTop(child))
-					childSkipStack = nil
 					continue
 				}
-				itemSkip := pickSkip(i, childSkipStack)
+				itemSkip := pickSkip(i)
 				_, resumedRemainder := itemSkip.Remainder()
 				plannedHeight := child.MarginHeight()
 				// gopdfgo: strona jest „pusta” dla elementu tylko wtedy, gdy przed nim w tym fragmencie
@@ -2238,7 +2280,7 @@ restartCollapsed:
 					// linii jest układana dalej
 					pushItem(linePushed, i, itemTop(child))
 				} else if newChild == nil {
-					if len(box.Children) == flexItemsBefore && !pageIsEmpty && skip == 0 {
+					if len(box.Children) == flexItemsBefore && !pageIsEmpty && startsContainer {
 						// gopdfgo: pierwszy element nie zmieścił się na stronie, a z kontenera nic jeszcze
 						// nie stoi: kontener przechodzi cały, jak w gałęziach niżej. Wcześniej na starej
 						// stronie zostawało samo jego górne dopełnienie i tło (nagłówek sekcji e-SF;
@@ -2271,7 +2313,7 @@ restartCollapsed:
 						if main == pr.PHeight {
 							placedBefore = len(box.Children)
 						}
-						if placedBefore == flexItemsBefore && !pageIsEmpty && skip == 0 {
+						if placedBefore == flexItemsBefore && !pageIsEmpty && startsContainer {
 							// nic z kontenera nie zmieściło się na tej stronie: przechodzi cały, żeby na
 							// starej stronie nie zostało samo jego obramowanie
 							removePlaceholders(context, append(box.Children, newChild), absoluteBoxes, fixedBoxes)
@@ -2282,7 +2324,7 @@ restartCollapsed:
 							resumeIndex := i
 							if main != pr.PHeight {
 								// cała linia przechodzi na następną stronę
-								resumeIndex = line.line[0].index
+								resumeIndex = firstIndex(line)
 								box.Children = box.Children[:lineStart]
 								finalLines[lineIndex] = nil
 							}
@@ -2315,8 +2357,6 @@ restartCollapsed:
 				}
 			}
 
-			// Skip stack is only for the first child
-			childSkipStack = nil
 		}
 		if resumeAt == nil && len(lineResume) == 0 && len(lineOverflow) != 0 && len(lineOverflow) < len(finalLines[lineIndex]) {
 			// część elementów linii mieści się na stronie: wystające przechodzą na następną pojedynczo
@@ -2349,7 +2389,7 @@ restartCollapsed:
 		} else if resumeAt == nil && len(lineResume) == 0 && len(lineOverflow) != 0 && len(linePushed) == 0 {
 			// żaden element linii się nie dzieli, a linia wystaje poza stronę: przechodzi na następną
 			lineStart := len(box.Children) - len(finalLines[lineIndex])
-			if lineStart == flexItemsBefore && !pageIsEmpty && skip == 0 {
+			if lineStart == flexItemsBefore && !pageIsEmpty && startsContainer {
 				// nic z kontenera nie zmieściło się na tej stronie: przechodzi cały
 				removePlaceholders(context, box.Children, absoluteBoxes, fixedBoxes)
 				context.finishFlexFormattingContext(box_)
@@ -2359,7 +2399,7 @@ restartCollapsed:
 				removePlaceholders(context, box.Children[lineStart:], absoluteBoxes, fixedBoxes)
 				box.Children = box.Children[:lineStart]
 				finalLines[lineIndex] = nil
-				resumeAt = tree.ResumeStack{line.line[0].index: nil}
+				resumeAt = tree.ResumeStack{firstIndex(line): nil}
 			}
 		} else if len(lineResume) != 0 {
 			// gopdfgo: element, który nie jest rozciągany do wysokości linii i nie mieści się na stronie obok
@@ -2414,7 +2454,10 @@ restartCollapsed:
 					}
 				}
 			}
-			resumeAt = tree.ResumeStack{line.line[0].index: state}
+			resumeAt = tree.ResumeStack{firstIndex(line): state}
+		}
+		if resumeAt != nil && columnReverse {
+			resumeAt = columnReverseResume(line, resumeAt, indexes, childrenCount)
 		}
 		if resumeAt != nil {
 			break
@@ -2680,6 +2723,36 @@ restartCollapsed:
 func isScrollContainer(style pr.ElementStyle) bool {
 	overflow := style.GetOverflow()
 	return overflow != "visible" && overflow != "clip"
+}
+
+// firstIndex zwraca indeks pierwszego w dokumencie elementu linii; linia kontenera odwróconego zaczyna się ostatnim.
+func firstIndex(line flexLine) int {
+	return min(line.line[0].index, line.line[len(line.line)-1].index)
+}
+
+// columnReverseResume zamienia wznowienie resumeAt od elementu kolumny odwróconej na stan całej linii (jak
+// w parallelLineState): nil dla elementów ułożonych, pusty stos dla niezaczętych. Sam indeks nie wystarcza, bo
+// zostają elementy stojące w dokumencie przed nim i linie stojące po ułożonych. indexes to dzieci tego fragmentu,
+// count liczba wszystkich: brakujące skończyły się na wcześniejszych stronach.
+func columnReverseResume(line flexLine, resumeAt tree.ResumeStack, indexes []int, count int) tree.ResumeStack {
+	resumed, childResumeAt := resumeAt.Unpack()
+	state := tree.ResumeStack{}
+	for index := firstIndex(line); index < count; index++ {
+		if !slices.Contains(indexes, index) {
+			state[-1-index] = nil
+		}
+	}
+	for _, v := range line.line {
+		switch {
+		case v.index > resumed:
+			state[-1-v.index] = nil
+		case v.index == resumed && childResumeAt != nil:
+			state[-1-v.index] = childResumeAt
+		default:
+			state[-1-v.index] = tree.ResumeStack{}
+		}
+	}
+	return tree.ResumeStack{firstIndex(line): state}
 }
 
 // parallelLineState rozpoznaje stan wznowienia linii flex dzielonej równolegle: klucze -(indeks+1) dla

@@ -65,6 +65,7 @@ func TestReviewNoPanic(t *testing.T) {
 		"var-root-cycle":   `<style>html{--a:var(--b);--b:var(--a);color:var(--a);width:var(--b)}</style>a`,
 		"bolder-root":      `<style>html{font-weight:bolder}</style>a`,
 		"flex-table":       `<style>@page{size:200px 60px;margin:0}</style><div style="display:flex"><table style="align-self:start"><tr><td>a</table><p>a<br>b<br>c<br>d<br>e</p></div>`,
+		"column-reverse":   `<style>@page{size:300px 200px}</style><div style="display:flex;flex-direction:column-reverse;border:400px solid"><p>a<p style="break-before:page">b<p>c</div>`,
 		"blank-page-grid":  `<style>html{display:grid}p{page:a;break-before:right}</style><p>a<p>b<p>c`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -363,6 +364,42 @@ func TestReviewFlexRowAcrossPages(t *testing.T) {
 					t.Errorf("end: %d razy, położenia kolumny: %v", count["end"], columns)
 				}
 			})
+		}
+	}
+}
+
+// Kontener flex w każdym kierunku dzieli się między strony bez paniki, a każdy element jest na nich dokładnie raz.
+// Wcześniej row-reverse i column-reverse kończyły renderowanie paniką, a kolumna z górnym dopełnieniem powtarzała ten
+// sam fragment na kilku stronach i reszta dokumentu ginęła.
+func TestReviewFlexDirectionsAcrossPages(t *testing.T) {
+	if _, err := exec.LookPath("pdftotext"); err != nil {
+		t.Skip("brak pdftotext")
+	}
+	const items = `<p>aa</p><p%s>bb<br>ee<br>ff<br>gg<br>hh</p><i style="position:absolute;right:0">zz</i><p>cc</p><p>dd</p>`
+	for _, direction := range []string{"row", "row-reverse", "column", "column-reverse", "column;justify-content:flex-end"} {
+		for _, wrap := range []string{"nowrap", "wrap", "wrap-reverse"} {
+			for _, item := range []string{"", ` style="break-before:page"`, ` style="width:100%%"`} {
+				for _, extra := range []string{"", "padding-top:40px"} {
+					style := "flex-direction:" + direction + ";flex-wrap:" + wrap + ";" + extra
+					t.Run(style+item, func(t *testing.T) {
+						body := `<!DOCTYPE html><style>@page{size:200px 60px;margin:0}body,p{margin:0;font-size:12px}</style><div style="display:flex;column-gap:5px;` +
+							style + `">` + fmt.Sprintf(items, strings.ReplaceAll(item, "%%", "%")) + `</div>end`
+						file := filepath.Join(t.TempDir(), "a.pdf")
+						if err := os.WriteFile(file, renderString(t, body).PDF, 0o600); err != nil {
+							t.Fatal(err)
+						}
+						out, err := exec.Command("pdftotext", "-raw", file, "-").Output()
+						if err != nil {
+							t.Fatal(err)
+						}
+						for _, word := range []string{"aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh", "zz", "end"} {
+							if n := strings.Count(string(out), word); n != 1 {
+								t.Errorf("%s: %d razy", word, n)
+							}
+						}
+					})
+				}
+			}
 		}
 	}
 }
