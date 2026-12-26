@@ -43,8 +43,10 @@ var fuzzSeeds = []string{
 var tooExpensive = regexp.MustCompile(`[0-9]{6}|[0-9][eE][+]?[0-9]`)
 
 // fuzzTimeout: dokument do 4 KiB renderuje się w milisekundach, więc przekroczenie to zapętlenie albo
-// koszt niewspółmierny do rozmiaru. Zapas jest na obciążoną stację i instrumentację pokrycia.
-const fuzzTimeout = 60 * time.Second
+// koszt niewspółmierny do rozmiaru. Zapas jest na obciążoną stację i instrumentację pokrycia. Dwa renderowania
+// muszą zmieścić się w 10 s: po tym czasie Go zabija proces roboczy, a gdy dzieje się to podczas skracania
+// wejścia, nie zgłasza błędu i gubi wejście.
+const fuzzTimeout = 3 * time.Second
 
 // FuzzRender: dowolny HTML, CSS i SVG daje PDF bez paniki silnika, w rozsądnym czasie, a drugie renderowanie
 // te same bajty. Ziarna to też małe pliki z testdata.

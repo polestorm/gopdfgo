@@ -32,6 +32,7 @@ commit. Short local checks are not listed.
 | `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-72273ea` | 2026-12-26 05:11 – 07:11 | 2 h | 12 | 24.0 | 8 541 715 | 7 339 | none |
 | `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-cca206b` | 2026-12-26 12:10 – 14:05 | 1 h 55 min | 12 | 22.9 | 7 868 498 | 7 089 | stack overflow on an SVG pattern that refers to its own ancestor; fixed in `09b4f6b` |
 | `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-09b4f6b` | 2026-12-26 14:17 – 15:37 | 1 h 20 min | 12 | 16.0 | 4 473 203 | 5 344 | nested floats that filled hundreds of empty pages (3 s for a small document); fixed in `3ca08bf` |
+| `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-3ca08bf` | 2026-12-26 16:07 – 18:07 | 2 h | 12 | 24.0 | 8 344 167 | 7 341 | none reported, but one worker process was stopped after 10 s on a single input while Go was minimizing; Go does not report or save such an input, so the run does not count as clean. The fuzzer now has its own limit of 3 s per rendering, which is reported |
 
 Between `1051dfe` and `72273ea` no non-test Go file in `htmlpdf` and `sign` changed; the fixes are in `internal/webrender`.
 
