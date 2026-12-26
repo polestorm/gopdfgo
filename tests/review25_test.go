@@ -66,6 +66,7 @@ func TestReviewNoPanic(t *testing.T) {
 		"bolder-root":      `<style>html{font-weight:bolder}</style>a`,
 		"flex-table":       `<style>@page{size:200px 60px;margin:0}</style><div style="display:flex"><table style="align-self:start"><tr><td>a</table><p>a<br>b<br>c<br>d<br>e</p></div>`,
 		"column-reverse":   `<style>@page{size:300px 200px}</style><div style="display:flex;flex-direction:column-reverse;border:400px solid"><p>a<p style="break-before:page">b<p>c</div>`,
+		"clear-resumed":    `<style>@page{size:200px 12px;margin:0}body{margin:0;font:8px/16px a}</style><div style="float:left;min-height:80px"><div style="clear:both"><div style="float:right;width:90px">w18x w19x w20x w21x w22x w23x w24x w25x w26x </div>w27x </div></div>`,
 		"blank-page-grid":  `<style>html{display:grid}p{page:a;break-before:right}</style><p>a<p>b<p>c`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -580,4 +581,42 @@ func TestReviewCircularReferences(t *testing.T) {
 		chain += fmt.Sprintf(`<pattern id="p%d"><pattern id="a%d" href="#p%d"/><pattern id="b%d" href="#p%d"/></pattern>`, i, i, i-1, i, i-1)
 	}
 	renderUncompressed(t, "<svg>"+chain+"</svg>")
+}
+
+// Element pływający, który po próbnym układzie przechodził na następną stronę, zostawiał zgłoszone dalsze ciągi
+// elementów w nim zagnieżdżonych: ich tekst był drukowany kilka razy albo ginął, a dokument mógł układać się przez
+// setki pustych stron. Fragmenty dokumentu z FuzzRender i z sondowania podziału.
+func TestReviewNestedFloatsAcrossPages(t *testing.T) {
+	arimo, err := os.ReadFile("../testdata/fonts/arimo/Arimo-Regular.ttf") // miejsca łamania zależą od czcionki
+	if err != nil {
+		t.Fatal(err)
+	}
+	const f = `<div style="float:left;width:50px;height:80px"></div>`
+	for name, c := range map[string]struct{ size, body string }{
+		"block":       {"200px 160px;margin:75px", `<div style="display:flow-root"><divv><div></div>` + f + `<div style="float:left;width:50px;height:80px">` + f + f + ` w1x</div> w2x</divv></div>`},
+		"in-line":     {"200px 40px", `w10x <div style="min-height:50px"></div><div style="float:left">w12x <div style="float:right;width:50px">w13x w14x w15x </div></div>`},
+		"after-float": {"200px 100px", `<div style="float:right">w10x </div><div style="float:left">w56x w57x w58x w59x w60x w61x w63x <span style="float:left;width:50px">w64x w66x w67x w68x w69x w70x w71x w72x w73x w74x w75x w76x w77x </span></div>`},
+		"first-line":  {"300px 200px", `<div style="height:186px"></div><div style="float:left;width:60px;padding:4px;border:1px solid;line-height:14px">w10x w11x w12x</div><p>w14x w15x</p>`},
+		"first-line-in-paragraph": {"200px 40px",
+			`<div style="width:50px">w13x w14x w15x <span style="float:left">w17x w18x w19x </span></div>`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			start := time.Now()
+			result, err := htmlpdf.Render(context.Background(), []byte(`<style>@page{margin:0;size:`+c.size+`}body{margin:0;font:8px/16px Arimo}p{margin:0}</style>`+c.body),
+				htmlpdf.Options{Fonts: []htmlpdf.Font{{Name: "Arimo-Regular.ttf", Data: arimo}}})
+			if err != nil {
+				t.Fatal(strings.SplitN(err.Error(), "\n", 2)[0])
+			}
+			pdf := result.PDF
+			if d := time.Since(start); d > 2*time.Second {
+				t.Errorf("renderowanie trwało %v", d)
+			}
+			text := strings.Join(pdfPageTexts(t, pdf), " ")
+			for _, word := range regexp.MustCompile(`w\d+x`).FindAllString(c.body, -1) {
+				if n := strings.Count(text, word); n != 1 {
+					t.Errorf("słowo %s występuje %d razy: %q", word, n, text)
+				}
+			}
+		})
+	}
 }

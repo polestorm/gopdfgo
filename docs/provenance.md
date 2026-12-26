@@ -3271,6 +3271,19 @@ Wspólne dla obu katalogów:
   - `tree.go` (`inheritDefs`): definicje dziedziczą w stałej kolejności, a nie w kolejności mapy;
   - `webrender/svg/svg.go` (`followReference`): `clip-path`, `mask` i znacznik wskazujące na zasób, który jest właśnie
     rysowany, nie mają skutku i dają ostrzeżenie.
+- 2026-12-26, znalezione przez `htmlpdf.FuzzRender` i przy jego poprawianiu, elementy pływające zagnieżdżone w elemencie
+  pływającym na granicy stron, `webrender/html/layout`:
+  - `block.go` (`outOfFlowLayout`, `blockContainerLayout`, `breakLine`): układ, który na stronie jednak nie stanął,
+    zabiera ze sobą zgłoszone dalsze ciągi zagnieżdżonych elementów pływających. W źródle zostawały, więc tekst był
+    drukowany kilka razy, a strony bez miejsca na taki element przenosiły coraz więcej jego kopii, nawet przez 1000
+    pustych stron;
+  - `inline.go` (`inlineOutOfFlowLayout`, `getNextLinebox`): dalszy ciąg elementu pływającego z wiersza jest zapisany pod
+    pudełkiem ułożonym, a nie źródłowym, a zgłoszenia elementów, których w gotowym wierszu nie ma, znikają
+    (`layoutContext.dropBrokenFloats`);
+  - `block.go` (`blockLevelLayout`): `clear` nie działa na dalszy ciąg pudełka także wtedy, gdy margines dziecka zwija się
+    przez jego krawędź; nieskończone clearance kończyło się paniką;
+  - `block.go` (`firstLineBeyondPage`): element pływający, którego pierwszy wiersz nie mieści się na dole strony,
+    przechodzi na następną (CSS Fragmentation 3 § 4.4). W źródle ten wiersz był rysowany pod dolną krawędzią i ginął.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

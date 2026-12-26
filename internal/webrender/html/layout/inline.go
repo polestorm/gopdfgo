@@ -425,6 +425,7 @@ func getNextLinebox(context *layoutContext, linebox *bo.LineBox, positionY, bott
 	linebox.PositionY = positionY
 	shapesAtStart := len(context.excludedShapes.list)
 	shapesPrefix := slices.Clone(context.excludedShapes.list)
+	brokenAtStart := context.brokenSequence
 
 	if len(context.excludedShapes.list) != 0 {
 		// Width and height must be calculated to avoid floats
@@ -646,6 +647,8 @@ func getNextLinebox(context *layoutContext, linebox *bo.LineBox, positionY, bott
 		}
 		context.excludedShapes.list = kept
 	}
+
+	context.dropBrokenFloats(brokenAtStart, line_)
 
 	var floatChildren []Box
 	waitingFloatsY := line.PositionY + line.Height.V()
@@ -2138,7 +2141,9 @@ func inlineOutOfFlowLayout(context *layoutContext, box Box, containingBlock Box,
 			}
 
 			if floatResumeAt != nil {
-				context.setBrokenOutOfFlow(child_, brokenBox{box: child_, containingBlock: containingBlock, resumeAt: floatResumeAt})
+				// gopdfgo: kluczem jest pudełko ułożone, jak w bloku; źródło brało pudełko źródłowe, więc
+				// removePlaceholders nie znajdowało zgłoszenia, gdy wiersz jednak tu nie stanął
+				context.setBrokenOutOfFlow(newChild, brokenBox{box: child_, containingBlock: containingBlock, resumeAt: floatResumeAt})
 			}
 			*waitingChildren = append(*waitingChildren, indexedBoxC{index: index, box: newChild, child: child_})
 			child_ = newChild
@@ -3160,7 +3165,7 @@ func pushFloatFromLine(context *layoutContext, original, laidOut Box, resumeAt t
 	case "page", "always", "left", "right", "recto", "verso":
 		forced = true
 	}
-	tooLow := beyondPage || forced || (resumeAt != nil && avoid) ||
+	tooLow := beyondPage || forced || (resumeAt != nil && avoid) || firstLineBeyondPage(context, laidOut, bottomSpace) ||
 		(resumeAt == nil && context.overflowsPage(bottomSpace, box.BorderBoxY()+box.BorderHeight())) ||
 		(resumeAt == nil && avoid && context.overflowsPage(bottomSpace, box.PositionY+box.MarginHeight()))
 	if !context.canPushFloat(box) || !(tooLow || context.hasPushedFloat()) {

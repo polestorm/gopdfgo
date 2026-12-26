@@ -136,6 +136,9 @@ func blockLevelLayout(context *layoutContext, box bo.BlockLevelBoxITF, bottomSpa
 				bl.Clearance = forcedClearanceFor(context, box_, withChildren)
 			} else {
 				bl.Clearance = getClearance(context, box_, withChildren, bottomSpace)
+				if bl.Clearance == pr.MaybeFloat(pr.Inf) { // gopdfgo: dalszy ciąg pudełka, zob. wyżej
+					bl.Clearance = nil
+				}
 			}
 			if bl.Clearance != nil {
 				topBorderEdge := box_.PositionY + withChildren + bl.Clearance.V()
@@ -1187,7 +1190,8 @@ func blockContainerLayout(context *layoutContext, box_ Box, bottomSpace pr.Float
 
 		if abort {
 			page_, _ := child.PageValues()
-			removePlaceholders(context, box.Children[skip:], absoluteBoxes, fixedBoxes)
+			// gopdfgo: dalsze ciągi elementów pływających są zapisane pod pudełkami ułożonymi, a nie źródłowymi
+			removePlaceholders(context, append(newChildren, box.Children[skip:]...), absoluteBoxes, fixedBoxes)
 			for _, footnote := range newFootnotes {
 				context.unlayoutFootnote(footnote)
 			}
@@ -1702,6 +1706,7 @@ func outOfFlowLayout(context *layoutContext, box bo.Box, index int, child_ Box, 
 		if len(newChild.Box().Children) != 0 && context.overflowsPage(bottomSpace, newChild.Box().BorderBoxY()+0.5) {
 			pageOverflow = true
 		}
+		pageOverflow = pageOverflow || firstLineBeyondPage(context, newChild, bottomSpace)
 		// gopdfgo: element pływający z break-inside: avoid, który musiałby się podzielić, przechodzi w całości
 		// na następną stronę, o ile przed nim na tej coś już jest (CSS Break 3 § 3.2). Element pływający jest
 		// układany jak na pustej stronie, więc w źródle ta właściwość nie działała (testy WPT
@@ -1748,9 +1753,10 @@ func outOfFlowLayout(context *layoutContext, box bo.Box, index int, child_ Box, 
 		} else {
 			// Child doesn’t fit and we can break, find where to break and stop
 			// parent rendering.
-			if avoidedSplit {
-				removePlaceholders(context, []Box{newChild}, absoluteBoxes, fixedBoxes)
-			}
+			// gopdfgo: układ, który tu nie stanie, nie zostawia pudełek pozycjonowanych, przypisów ani dalszych ciągów
+			// zagnieżdżonych elementów pływających: następny fragmentator ułoży je od nowa. W źródle zostawały, więc
+			// ich treść była drukowana drugi raz, a strony bez miejsca na ten element zgłaszały je w kółko.
+			removePlaceholders(context, []Box{newChild}, absoluteBoxes, fixedBoxes)
 			lastInFlowChild := findLastInFlowChild(*newChildren)
 			pageBreak := blockLevelPageBreak(lastInFlowChild, child_)
 			resumeAt = tree.ResumeStack{index: nil}
@@ -1775,6 +1781,28 @@ func outOfFlowLayout(context *layoutContext, box bo.Box, index int, child_ Box, 
 	return stop, resumeAt, newChild, outOfFlowLayoutResumeAt
 }
 
+// firstLineBeyondPage (gopdfgo) mówi, że element pływający zaczyna się niżej niż u góry strony, a już jego pierwszy
+// wiersz wychodzi poza jej dół. Element pływający jest układany jak na pustej stronie, więc ten wiersz był
+// wymuszany pod dolną krawędzią i ginął; element przechodzi na następną stronę (CSS Fragmentation 3 § 4.4).
+func firstLineBeyondPage(context *layoutContext, float Box, bottomSpace pr.Float) bool {
+	if float.Box().PositionY <= context.pageBottom-context.pageHeight+0.5 {
+		return false
+	}
+	for box := float; ; {
+		if bo.LineT.IsInstance(box) {
+			return context.overflowsPage(bottomSpace, box.Box().PositionY+box.Box().Height.V())
+		}
+		if !bo.BlockT.IsInstance(box) {
+			return false
+		}
+		i := slices.IndexFunc(box.Box().Children, func(b Box) bool { return b.Box().IsInNormalFlow() })
+		if i < 0 {
+			return false
+		}
+		box = box.Box().Children[i]
+	}
+}
+
 func breakLine(context *layoutContext, box *bo.BoxFields, line *bo.LineBox, newChildren *[]Box, nextLines int,
 	pageIsEmpty bool, index int, skipStack, resumeAt tree.ResumeStack,
 	absoluteBoxes, fixedBoxes *[]*AbsolutePlaceholder,
@@ -1783,6 +1811,7 @@ func breakLine(context *layoutContext, box *bo.BoxFields, line *bo.LineBox, newC
 	if overOrphans < 0 && !pageIsEmpty {
 		// Reached the bottom of the page before we had
 		// enough lines for orphans, cancel the whole box.
+		removePlaceholders(context, line.Children, absoluteBoxes, fixedBoxes) // gopdfgo: wiersz jeszcze poza newChildren
 		return true, false, resumeAt
 	}
 	// How many lines we need on the next page to satisfy widows
@@ -1791,6 +1820,7 @@ func breakLine(context *layoutContext, box *bo.BoxFields, line *bo.LineBox, newC
 
 	if needed > overOrphans && !pageIsEmpty {
 		// Total number of lines < orphans + widows
+		removePlaceholders(context, line.Children, absoluteBoxes, fixedBoxes) // gopdfgo: jw.
 		return true, false, resumeAt
 	}
 	if needed != 0 && needed <= overOrphans {

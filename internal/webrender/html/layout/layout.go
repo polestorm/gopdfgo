@@ -12,6 +12,7 @@ package layout
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -301,6 +302,26 @@ func (l *layoutContext) setBrokenOutOfFlow(key Box, broken brokenBox) {
 	broken.owner = l.columnOwner
 	broken.fromPage = l.geometryPage
 	l.brokenOutOfFlow[key] = broken
+}
+
+// dropBrokenFloats usuwa dalsze ciągi elementów pływających zgłoszone po znaczniku after (brokenSequence), których
+// nie ma w ułożonym drzewie root: pochodzą z układu próbnego albo z części wiersza, która po złamaniu przeszła niżej.
+func (l *layoutContext) dropBrokenFloats(after int, root Box) {
+	if l.brokenSequence == after {
+		return
+	}
+	placed := map[*bo.BoxFields]bool{}
+	var walk func(Box)
+	walk = func(b Box) {
+		placed[b.Box()] = true
+		for _, child := range b.Box().Children {
+			walk(child)
+		}
+	}
+	walk(root)
+	maps.DeleteFunc(l.brokenOutOfFlow, func(key Box, v brokenBox) bool {
+		return v.order > after && !v.pushed && key.Box().IsFloated() && !placed[key.Box()]
+	})
 }
 
 // Elementy pływające przenoszone na następną stronę (gopdfgo). Element pływający, który nie mieści się
