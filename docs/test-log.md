@@ -9,6 +9,37 @@ Fuzzing time is given as **core-hours**: wall-clock time × fuzzing processes, o
 of "24 h (6 h × 4)" ran 6 hours on 4 cores; a campaign marked **wall-clock** ran its full time on the clock.
 Runs on the slower Synology NAS count wall-clock time only.
 
+## Unreleased (`main`)
+
+### Fuzzing
+
+`htmlpdf.FuzzRender` (arbitrary HTML, CSS and SVG) is new. It stops at the first failure, so each failure below
+ended its run; the input was added to `htmlpdf/testdata/fuzz/FuzzRender/` and the next run started on the fixed
+commit. Short local checks are not listed.
+
+| Fuzzer | Where | From – to | Wall-clock | Processes | Core-hours | Executions | New inputs | Failures |
+|---|---|---|---|---|---|---|---|---|
+| `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-1051dfe` | 2026-12-25 20:47 – 21:07 | 19 min | 12 | 3.9 | 892 569 | 1 393 | panic when several page groups end on one page; fixed in `612b6b0` |
+| `htmlpdf.FuzzMathLinear` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-1051dfe-2` | 2026-12-25 21:07 – 2026-12-26 01:07 | 4 h | 6 | 24.0 | 894 966 375 | 2 421 | none |
+| `sign.FuzzArchiveInventory` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-1051dfe-2` | 2026-12-25 21:07 – 2026-12-26 01:07 | 4 h | 6 | 24.0 | 337 993 036 | 1 674 | none |
+| `htmlpdf.FuzzRender` | M6 (Apple M6, 12 cores), job `gopdfgo-612b6b0` | 2026-12-25 21:11 – 21:43 | 31 min | 6 | 3.1 | 826 637 | 1 223 | nested absolute boxes split between pages; fixed in `6ffb7e2` |
+| `htmlpdf.FuzzRender` | M6 (Apple M6, 12 cores), job `gopdfgo-6ffb7e2` | 2026-12-25 21:48 – 23:09 | 1 h 21 min | 6 | 8.1 | 2 521 695 | 3 039 | `clear` after a float longer than two pages; fixed in `847df08` |
+| `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-847df08` | 2026-12-26 01:07 – 01:33 | 26 min | 12 | 5.2 | 1 212 101 | 1 937 | grid container split between pages; fixed in `4eca4ba` |
+| `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-4eca4ba` | 2026-12-26 01:48 – 02:03 | 15 min | 12 | 3.0 | 557 411 | 1 136 | `var()` on the root element; fixed in `aea8bc6` |
+| `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-aea8bc6` | 2026-12-26 02:14 – 03:08 | 55 min | 12 | 10.9 | 2 860 480 | 3 847 | flex row that never stopped making pages; fixed in `9bb9dfc` |
+| `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-9bb9dfc` | 2026-12-26 03:55 – 04:17 | 22 min | 12 | 4.4 | 1 047 535 | 1 591 | panic in a split `column-reverse` container; fixed in `09a606d` |
+| `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-09a606d` | 2026-12-26 04:44 – 05:01 | 16 min | 12 | 3.3 | 720 280 | 1 256 | panic on `rex` on the root element; fixed in `72273ea` |
+| `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-72273ea` | 2026-12-26 05:11 – 07:11 | 2 h | 12 | 24.0 | 8 541 715 | 7 339 | none |
+
+Between `1051dfe` and `72273ea` no non-test Go file in `htmlpdf` and `sign` changed; the fixes are in `internal/webrender`.
+
+### Test corpora
+
+| Date | Commit | Corpus | Result | Raw result |
+|---|---|---|---|---|
+| 2026-12-26 | `72273ea` | W3C CSS reftests, 11 areas | 9487 of 10962 (9023 exact, 464 edge); 3 gains and no losses against the v0.1.0 baseline | [`2026-12-26-css.tsv`](benchmarks/2026-12-26-css.tsv) |
+| 2026-12-26 | `72273ea` | W3C SVG reftests | 194 of 235 (191 exact, 3 edge), same as v0.1.1 | [`2026-12-26-svg.tsv`](benchmarks/2026-12-26-svg.tsv) |
+
 ## v0.2.0 — 2026-12-22, `a6f8907`
 
 ### Fuzzing
