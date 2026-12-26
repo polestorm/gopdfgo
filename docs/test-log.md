@@ -30,6 +30,7 @@ commit. Short local checks are not listed.
 | `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-9bb9dfc` | 2026-12-26 03:55 – 04:17 | 22 min | 12 | 4.4 | 1 047 535 | 1 591 | panic in a split `column-reverse` container; fixed in `09a606d` |
 | `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-09a606d` | 2026-12-26 04:44 – 05:01 | 16 min | 12 | 3.3 | 720 280 | 1 256 | panic on `rex` on the root element; fixed in `72273ea` |
 | `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-72273ea` | 2026-12-26 05:11 – 07:11 | 2 h | 12 | 24.0 | 8 541 715 | 7 339 | none |
+| `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-cca206b` | 2026-12-26 12:10 – 14:05 | 1 h 55 min | 12 | 22.9 | 7 868 498 | 7 089 | stack overflow on an SVG pattern that refers to its own ancestor; fixed in `09b4f6b` |
 
 Between `1051dfe` and `72273ea` no non-test Go file in `htmlpdf` and `sign` changed; the fixes are in `internal/webrender`.
 
