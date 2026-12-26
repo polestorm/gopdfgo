@@ -1200,6 +1200,13 @@ func gridLayoutPass(context *layoutContext, box_ Box, bottomSpace pr.Float, skip
 	if measure != nil {
 		box_.Box().Width = measure.constraint
 	}
+	if skipStack != nil {
+		// gopdfgo: dalszy ciąg siatki nie ma górnego marginesu, obramowania ani dopełnienia (CSS Fragmentation 3
+		// § 5.4, box-decoration-break: slice), jak blok i kontener flex; źródło powtarzało je na każdej stronie.
+		// Na kopii, bo pierwszy fragment bywa układany ponownie.
+		box_ = box_.Copy()
+		box_.RemoveDecoration(box_.Box(), true, false)
+	}
 
 	// gopdfgo: dzieci pozycjonowane bezwzględnie nie są elementami siatki (CSS Grid 1 § 9): nie biorą udziału
 	// w rozmieszczaniu ani w rozmiarach ścieżek. Dostają zastępnik, a gdy siatka jest ich pudełkiem
@@ -2076,10 +2083,14 @@ func gridLayoutPass(context *layoutContext, box_ Box, bottomSpace pr.Float, skip
 		rowY := rowsPositions[i]
 		// TODO: Check that page is not empty.
 		if (rowSkip == nil || (continueRows && i > skipRow+1)) && context.overflowsPage(bottomSpace, rowY-rowShift(i)) {
-			if i == 0 {
+			if i == skipRow {
 				// gopdfgo: całą siatkę przenosi tylko układ blokowy; dla siatki pływającej albo w wierszu
 				// wynik nil kończył się paniką w układzie elementów pływających
-				if box.IsInNormalFlow() && bo.GridT.IsInstance(box_) {
+				// gopdfgo: na pustej stronie siatka zostaje i wystaje, jak wiersz tekstu; w źródle przeniesienie
+				// z pustej strony kończyło się paniką (strona niższa niż jej marginesy albo dopełnienie siatki).
+				// Wiersz, od którego zaczyna się dalszy ciąg siatki, też zostaje: w źródle wznowienie cofało się
+				// do poprzedniego wiersza i stron przybywało bez końca.
+				if i == 0 && !pageIsEmpty && box.IsInNormalFlow() && bo.GridT.IsInstance(box_) {
 					return nil, blockLayout{nextPage: tree.PageBreak{Break: "any"}}, nil
 				}
 				continue
@@ -2622,6 +2633,10 @@ func gridLayoutPass(context *layoutContext, box_ Box, bottomSpace pr.Float, skip
 		resumeAt = tree.ResumeStack{resumedRow: rowResume}
 		// fragment kontenera sięga dolnej krawędzi strony
 		box.Height = max(context.pageBottom-bottomSpace-box.ContentBoxY(), 0)
+	} else if resumeAt != nil && bottomSpace > -pr.Inf && context.pageBottom < pr.Inf && context.flexMeasuring == 0 {
+		// gopdfgo: tak samo przy podziale między wierszami (CSS Fragmentation 3 § 5.1), jak blok i kontener flex;
+		// w źródle tło i obramowanie kończyły się za ostatnim wierszem na stronie
+		box.Height = max(context.pageBottom-bottomSpace-box.ContentBoxY(), 0)
 	} else if rowSkip != nil {
 		// ostatni fragment wiersza: kontener kończy się za najniższym elementem
 		bottom := box.ContentBoxY()
@@ -2789,6 +2804,7 @@ func gridLayoutPass(context *layoutContext, box_ Box, bottomSpace pr.Float, skip
 	// po nim; źródło dopisywało zastępniki na koniec, więc zasłaniały późniejsze elementy pozycjonowane
 	newChildren = interleaveByDocumentOrder(newChildren, domOrder)
 	box_ = bo.CopyWithChildren(box_, newChildren)
+	box_.RemoveDecoration(box_.Box(), false, resumeAt != nil) // gopdfgo: a fragment przed podziałem dolnych
 	if ownsPositioned {
 		layoutOwnedPositioned(context, box_, absoluteBoxes, fixedBoxes, ownsFixed, bottomSpace)
 	}

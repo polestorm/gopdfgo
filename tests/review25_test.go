@@ -54,6 +54,8 @@ func TestReviewNoPanic(t *testing.T) {
 		// znalezione przez FuzzRender: kilka grup stron kończy się na jednej stronie
 		"page-groups":     `<div style="page:a">a</div><div style="page:b"><div style="page:c">c<div style="page:d">d</div></div><div style="page:e">e</div></div><div style="page:f">f</div>`,
 		"huge-flex":       `<div style="display:flex;height:20000000px"></div>`,
+		"grid-padding":    `<style>@page{size:300px 200px}</style><div style="display:grid;padding-top:400px">a</div>`,
+		"grid-no-height":  `<style>@page{size:300px 100px;margin:50px}</style><div style="display:grid"><p>a<p>b</div>c`,
 		"blank-page-grid": `<style>html{display:grid}p{page:a;break-before:right}</style><p>a<p>b<p>c`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -268,5 +270,31 @@ func TestReviewClearAfterLongFloat(t *testing.T) {
 				t.Errorf("widoczne słowa: %v", words)
 			}
 		})
+	}
+}
+
+// Siatka dzielona między strony ma górne i dolne dopełnienie oraz obramowanie tylko na początku i na końcu, jak flex i
+// blok (box-decoration-break: slice). Wcześniej powtarzała je na każdej stronie, a przy dopełnieniu wyższym od
+// strony stron przybywało bez końca.
+func TestReviewGridDecorationAcrossPages(t *testing.T) {
+	if _, err := exec.LookPath("pdftoppm"); err != nil {
+		t.Skip("brak pdftoppm")
+	}
+	for _, padding := range []int{30, 90, 400} {
+		page := func(display string) string {
+			return fmt.Sprintf(`<!DOCTYPE html><style>@page{size:300px 200px;margin:20px}body,p{margin:0}p{height:60px}</style>
+			  <div style="display:%s;padding:%dpx 0 10px;border:4px solid green;background:yellow"><p>a<p>b<p>c<p>d<p>e</div>end`, display, padding)
+		}
+		dir := t.TempDir()
+		test := rasterize(t, renderString(t, page("grid")).PDF, dir, "test")
+		reference := rasterize(t, renderString(t, page("flex;flex-direction:column")).PDF, dir, "ref")
+		if len(test) != len(reference) {
+			t.Fatalf("dopełnienie %d: %d stron, we flex %d", padding, len(test), len(reference))
+		}
+		for i := range test {
+			if n := differentPixels(test[i], reference[i]); n != 0 {
+				t.Errorf("dopełnienie %d, strona %d: %d pikseli różni się od flex", padding, i+1, n)
+			}
+		}
 	}
 }

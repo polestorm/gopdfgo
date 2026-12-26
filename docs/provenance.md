@@ -3208,6 +3208,13 @@ Wspólne dla obu katalogów:
     dostawał nieskończoną wysokość, a układ kończył się paniką.
   - `flex.go`: kontener flex o wysokości od 3 000 000 px nie jest dzielony między strony, jak pozostałe pudełka
     (`maxSliceableHeight`); wcześniej panika (błąd gopdfgo, nie źródła).
+- 2026-12-26, znalezione przez `htmlpdf.FuzzRender`: `webrender/html/layout/grid.go` (`gridLayout`): siatka, której
+  pierwszy wiersz zaczyna się poniżej dolnej krawędzi pustej strony (strona niższa niż jej marginesy, duże górne
+  dopełnienie siatki), zostaje na tej stronie. W źródle żądała przeniesienia, co kończyło się paniką. Wiersz, od
+  którego zaczyna się dalszy ciąg, też zostaje (w źródle wznowienie cofało się o wiersz, bez końca). Siatka
+  dzielona między strony nie powtarza marginesu, obramowania i dopełnienia na podziale (CSS Fragmentation 3 § 5.4),
+  jak blok i flex; źródło powtarzało je na każdej stronie. Jej fragment przed podziałem między wierszami sięga
+  dolnej krawędzi strony (§ 5.1).
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 
