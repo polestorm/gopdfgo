@@ -469,3 +469,69 @@ func TestReviewVariables(t *testing.T) {
 		t.Errorf("podwajanie zmiennych: %v", d)
 	}
 }
+
+// Tabela, której wiersze mieszczą się na stronie, a podana wysokość na żadnej, sięga najwyżej do końca strony. Wcześniej
+// rozciągnięte wiersze wychodziły poza stronę i ich treść ginęła bez ostrzeżenia.
+func TestReviewTableTallerThanPage(t *testing.T) {
+	const rows = `<tr><td>one</td></tr><tr><td>two</td></tr><tr><td>three</td></tr>`
+	for name, body := range map[string]string{
+		"height":     `<table style="height:500px">` + rows + `</table>`,
+		"min-height": `<table style="min-height:500px">` + rows + `</table>`,
+		"offset":     `<div style="height:60px"></div><table style="height:500px">` + rows + `</table>`,
+		"padded":     `<table style="height:200px;border:5px solid;padding:10px">` + rows + `</table>`,
+		"bottom":     `<table style="height:500px"><tr><td style="vertical-align:bottom">one two three</td></tr></table>`,
+		"flex":       `<div style="display:flex"><table style="height:500px">` + rows + `</table></div>`,
+		"grid":       `<div style="display:grid"><table style="height:500px">` + rows + `</table></div>`,
+		"cell":       `<table><tr><td><table style="height:500px">` + rows + `</table></td></tr></table>`,
+		"columns":    `<div style="columns:2"><table style="height:500px">` + rows + `</table></div>`,
+		"float":      `<table style="float:left;height:500px">` + rows + `</table><p style="clear:both"></p>`,
+		"absolute":   `<table style="position:absolute;height:500px">` + rows + `</table>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			pdf := renderString(t, `<!DOCTYPE html><style>@page{size:300px 200px;margin:20px}body,p{margin:0}</style>`+body+`<p>end</p>`).PDF
+			words := visibleWords(t, pdf, 150)
+			for _, word := range []string{"one", "two", "three", "end"} {
+				if !words[word] {
+					t.Errorf("brak słowa %q, widoczne: %v", word, words)
+				}
+			}
+		})
+	}
+}
+
+// Treść, która nie mieści się na stronie obok ani pod elementem pływającym z poprzedniej strony, przechodzi na następną.
+// Wcześniej jej pierwszy wiersz był rysowany pod dolną krawędzią strony i ginął.
+func TestReviewContentAfterPushedFloat(t *testing.T) {
+	const page = `<!DOCTYPE html><style>@page{size:300px 200px;margin:0}body,p{margin:0;font:12px/20px sans-serif}</style>`
+	const float = `<div style="height:100px"></div><div style="float:left;width:100%;height:190px"></div>`
+	const long = `<div style="float:left;width:100%;height:590px"></div>`
+	const lines = `<p>one</p><p>two</p><p>three</p>`
+	for name, body := range map[string]string{
+		"block":        float + lines,
+		"clear":        float + `<div style="clear:both">` + lines + `</div>`,
+		"lines":        float + `<p style="clear:both">one<br>two<br>three</p>`,
+		"table":        float + `<table style="clear:both"><tr><td>one</td></tr><tr><td>two</td></tr><tr><td>three</td></tr></table>`,
+		"flex":         float + `<div style="display:flex;flex-direction:column">` + lines + `</div>`,
+		"grid":         float + `<div style="display:grid">` + lines + `</div>`,
+		"list":         float + `<ul><li>one<li>two<li>three</ul>`,
+		"nested":       `<div><div>` + float + `<div style="break-inside:avoid">` + lines + `</div></div></div>`,
+		"long":         long + lines,
+		"long-nested":  `<div><div>` + long + `<div style="clear:both;break-inside:avoid">` + lines + `</div></div></div>`,
+		"long-inside":  `<div style="clear:both">` + long + lines + `</div>`,
+		"long-in-list": `<ul style="clear:both"><li>` + long + lines + `</ul>`,
+		"long-in-cell": `<table style="width:100%"><tr><td>` + long + lines + `</table>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			pdf := renderString(t, page+body+`<p>end</p>`).PDF
+			words := visibleWords(t, pdf, 150)
+			for _, word := range []string{"one", "two", "three", "end"} {
+				if !words[word] {
+					t.Errorf("brak słowa %q, widoczne: %v", word, words)
+				}
+				if n := strings.Count(strings.Join(pdfPageTexts(t, pdf), " "), word); n > 1 {
+					t.Errorf("słowo %q występuje %d razy", word, n)
+				}
+			}
+		})
+	}
+}

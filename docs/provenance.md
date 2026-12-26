@@ -3250,6 +3250,19 @@ Wspólne dla obu katalogów:
   (`rootReference`): `rem`, `rlh`, `rex`, `rch`, `rcap` i `ric` na elemencie głównym odnoszą się do niego samego, a w jego
   `font-size` (`rlh` także w `line-height`) do wartości początkowych (CSS Values 4 § 6.1.2). W źródle `rem` brało tam
   zawsze 16px, a `rlh` (w naszym kodzie też pozostałe) kończyło układ paniką.
+- 2026-12-26, treść ginąca pod dolną krawędzią strony, znaleziona przy sondowaniu podziału tabel:
+  - `webrender/html/layout/tables.go` (`tableLayout`): tabela, której wiersze mieszczą się na stronie, a `height` albo
+    `min-height` na żadnej, sięga najwyżej do końca strony albo kolumny. Dotąd rozciągnięte wiersze wychodziły poza
+    stronę. Uproszczenie wobec CSS Fragmentation 3 § 5.1: reszta podanej wysokości przepada, jak w tabeli podzielonej
+    między wierszami, zamiast przechodzić na następne strony;
+  - `webrender/html/layout/pages.go` (`makePage`): strona, na której stoi element pływający z poprzedniej, nie jest
+    pusta, więc treść niemieszcząca się obok niego ani pod nim czeka na następną (§ 4.4). W źródle pierwszy wiersz
+    akapitu albo tabeli za takim elementem był rysowany pod dolną krawędzią strony. Pudełka pozycjonowane bezwzględnie
+    nie liczą się, bo nie zabierają miejsca treści. Z 772 dokumentów korpusu zmienia się jeden, `comparison/rand-01`:
+    wiersze tabeli ze stron 5–7 przestały ginąć;
+  - `pages.go` (`emptyFragment`): fragment treści na stronie z samym elementem pływającym zbudowany od nowa; w źródle
+    rodzeństwo przodków było na niej drukowane za wcześnie i drugi raz, a wznowienie w głębi kończyło się paniką;
+  - `block.go` (`inFlowLayout`): pudełko z `clear` czeka na koniec elementu pływającego także na takiej stronie.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

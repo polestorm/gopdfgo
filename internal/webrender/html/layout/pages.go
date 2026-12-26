@@ -1070,8 +1070,13 @@ func (context *layoutContext) makePage(rootBox bo.BlockLevelBoxITF, pageType uti
 			&initialContainingBlock.BoxFields, true, &positionedBoxes, &positionedBoxes, &adjoiningMargins, false, -1)
 		tmp.resumeAt = tree.ResumeStack{0: nil}
 	} else {
+		// gopdfgo: strona, na której stoi już element pływający z poprzedniej, nie jest pusta: treść, która się
+		// obok niego ani pod nim nie mieści, czeka na następną stronę (CSS Fragmentation 3 § 4.4). Źródło
+		// uznawało taką stronę za pustą, więc pierwszy wiersz akapitu albo tabeli był wymuszany pod jej dolną
+		// krawędzią i ginął. Pudełka pozycjonowane bezwzględnie nie zabierają miejsca treści, więc się nie liczą.
+		floats := slices.ContainsFunc(outOfFlowBoxes, func(b Box) bool { return b.Box().IsFloated() })
 		rootBox, tmp, _ = blockLevelLayout(context, rootBox, 0, resumeAt,
-			&initialContainingBlock.BoxFields, true, &positionedBoxes, &positionedBoxes, &adjoiningMargins, false, -1)
+			&initialContainingBlock.BoxFields, !floats, &positionedBoxes, &positionedBoxes, &adjoiningMargins, false, -1)
 		// gopdfgo: element główny z position: relative przesuwamy jak każde pudełko pozycjonowane
 		// względnie (CSS 2.1 § 9.4.3), z procentami liczonymi od bloku początkowego. Źródło
 		// pomijało przesunięcie elementu głównego.
@@ -1087,26 +1092,10 @@ func (context *layoutContext) makePage(rootBox bo.BlockLevelBoxITF, pageType uti
 		if pageIsEmpty {
 			panic("expected empty page")
 		}
-		initialRootBox = bo.Deepcopy(initialRootBox).(bo.BlockLevelBoxITF)
-		box, parent := Box(initialRootBox), Box(initialRootBox)
-		skipStack := initialResumeAt
-		for len(skipStack) == 1 {
-			if _, isRemainder := skipStack.Remainder(); isRemainder {
-				break
-			}
-			var skip int
-			skip, skipStack = skipStack.Unpack()
-			// kontenery flex i grid zapisują w stosie numer linii lub wiersza, nie indeks dziecka
-			if skip < 0 || skip >= len(box.Box().Children) || bo.FlexContainerT.IsInstance(box) || bo.GridContainerT.IsInstance(box) {
-				break
-			}
-			box, parent = box.Box().Children[skip], box
-		}
-		parent.Box().Children = nil
-		parent.Box().ForceFragmentation = true
+		emptyRoot, emptyResumeAt := emptyFragment(initialRootBox, initialResumeAt)
 		rootBox, _, _ = blockLevelLayout(
-			context, initialRootBox, 0, initialResumeAt, &initialContainingBlock.BoxFields,
-			pageIsEmpty, &positionedBoxes, &positionedBoxes, &adjoiningMargins, false, -1)
+			context, emptyRoot.(bo.BlockLevelBoxITF), 0, emptyResumeAt, &initialContainingBlock.BoxFields,
+			true, &positionedBoxes, &positionedBoxes, &adjoiningMargins, false, -1)
 		resumeAt = initialResumeAt
 	}
 
@@ -1596,6 +1585,37 @@ func (context *layoutContext) makeAllPages(rootBox bo.BlockLevelBoxITF, html *tr
 			return out
 		}
 	}
+}
+
+// emptyFragment (gopdfgo) zwraca kopię pudełka i jego wznowienia dla strony, na której nie stanie nic z jego
+// treści w przepływie: pudełka otwarte w miejscu wznowienia ciągną się przez stronę, a ich dzieci od tego miejsca
+// zostają na później. Schodzimy tylko przez zwykłe bloki, bo w pozostałych pudełkach (flex, siatka, tabela,
+// kolumny) wznowienie nie jest indeksem dziecka. Źródło usuwało dzieci tylko najgłębszego pudełka, więc rodzeństwo
+// jego przodków było drukowane za wcześnie i drugi raz, a wznowienie za usuniętymi dziećmi kończyło się paniką.
+func emptyFragment(box_ Box, resumeAt tree.ResumeStack) (Box, tree.ResumeStack) {
+	style := box_.Box().Style
+	plain := bo.BlockT.IsInstance(box_) && !box_.Box().IsTableWrapper && !bo.FlexContainerT.IsInstance(box_) &&
+		!bo.GridContainerT.IsInstance(box_) && style.GetColumnWidth().Tag == pr.Auto && style.GetColumnCount().String == "auto"
+	skip := -1
+	var inner tree.ResumeStack
+	if len(resumeAt) == 1 {
+		skip, inner = resumeAt.Unpack()
+	}
+	children := box_.Box().Children
+	if !plain || skip < 0 || skip >= len(children) {
+		box_ = bo.CopyWithChildren(box_, nil)
+		box_.Box().ForceFragmentation = true
+		return box_, nil
+	}
+	kept, innerResumeAt := children[:skip:skip], tree.ResumeStack(nil)
+	if child := children[skip]; inner != nil && bo.BlockT.IsInstance(child) {
+		if deeper, deeperResumeAt := emptyFragment(child, inner); deeperResumeAt != nil {
+			kept, innerResumeAt = append(kept, deeper), deeperResumeAt
+		}
+	}
+	box_ = bo.CopyWithChildren(box_, kept)
+	box_.Box().ForceFragmentation = true
+	return box_, tree.ResumeStack{skip: innerResumeAt}
 }
 
 // rootMarginFillsPage (gopdfgo) mówi, czy górny margines elementu głównego sięga dolnej krawędzi obszaru

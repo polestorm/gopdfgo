@@ -1427,6 +1427,17 @@ func tableLayout(context *layoutContext, table_ bo.TableBoxITF, bottomSpace pr.F
 	if resumeAt != nil || skipStack != nil {
 		th = 0
 	}
+	// gopdfgo: tak samo, gdy wiersze mieszczą się na stronie, a podana wysokość nie zmieści się na żadnej:
+	// tabela sięga najwyżej do końca fragmentatora, a reszta podanej wysokości przepada. W źródle rozciągnięte
+	// wiersze wychodziły poza stronę i ich treść ginęła. Tabela, która zmieści się na następnej stronie,
+	// przechodzi na nią w całości, jak dotąd.
+	if fresh := repeatFragmentainerHeight(context, bottomSpace); fresh > 0 {
+		end := table.PaddingBottom.V() + table.BorderBottomWidth.V()
+		available := context.pageBottom - outerBottomSpace - end - table.ContentBoxY()
+		if th > available && (pageIsEmpty || th+table.BorderHeight()-table.Height.V() > fresh) {
+			th = max(available, 0)
+		}
+	}
 	if resumeAt == nil && th > 0 {
 		if extra := th - (positionY - table.ContentBoxY()); extra > 0 {
 			positionY += distributeExtraTableHeight(table, extra)

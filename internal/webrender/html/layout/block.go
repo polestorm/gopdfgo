@@ -2308,7 +2308,7 @@ func inFlowLayout(context *layoutContext, box_ bo.Box, index int, child_ Box, ne
 
 	skipStack = nil
 
-	if newChild_ == nil && tmp.awaitsFloat && pageIsEmptyWithNoChildren {
+	if newChild_ == nil && tmp.awaitsFloat && (pageIsEmpty || context.outOfFlowProgress) && !hasPlacedChild(context, newChildren) {
 		// gopdfgo: strona robi postęp dalszym ciągiem elementu pływającego, więc zostaje bez treści w przepływie
 		return false, true, tree.ResumeStack{index: nil}, positionY, *adjoiningMargins, nextPage, newChildren, maxLines
 	}
