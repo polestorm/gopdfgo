@@ -368,6 +368,29 @@ func TestReviewFlexRowAcrossPages(t *testing.T) {
 	}
 }
 
+// Jednostki względem elementu głównego użyte na nim samym odnoszą się do jego własnego fontu i wiersza, a w jego
+// font-size (rlh także w line-height) do wartości początkowych (CSS Values 4 § 6.1.2). Wcześniej rem brało zawsze
+// 16px, a rlh, rex, rch, rcap i ric kończyły układ paniką.
+func TestReviewRootUnitsOnRoot(t *testing.T) {
+	render := func(css string) []byte {
+		return renderString(t, `<!DOCTYPE html><style>`+css+`</style><p>a<p>b`).PDF
+	}
+	for css, want := range map[string]string{
+		`html{font-size:20px;margin:1rem}`:                  `html{font-size:20px;margin:20px}`,
+		`html{font-size:2rem}`:                              `html{font-size:32px}`,
+		`html{font-size:20px;line-height:1.5rem}`:           `html{font-size:20px;line-height:30px}`,
+		`html{font-size:20px;line-height:30px;margin:1rlh}`: `html{font-size:20px;line-height:30px;margin:30px}`,
+		`html{font-size:20px;margin:2rex 3rch 4rcap 1ric}`:  `html{font-size:20px;margin:2ex 3ch 4cap 1ic}`,
+		`html{line-height:2em;font-size:2rem}`:              `html{line-height:64px;font-size:32px}`,
+		`html{line-height:2rlh}`:                            `html{line-height:2lh}`,
+		`html{font-size:calc(1rlh + 1rex + 1rch);margin:0}`: `html{font-size:calc(1lh + 1ex + 1ch);margin:0}`,
+	} {
+		if !bytes.Equal(render(css), render(want)) {
+			t.Errorf("%s: inny wynik niż %s", css, want)
+		}
+	}
+}
+
 // Kontener flex w każdym kierunku dzieli się między strony bez paniki, a każdy element jest na nich dokładnie raz.
 // Wcześniej row-reverse i column-reverse kończyły renderowanie paniką, a kolumna z górnym dopełnieniem powtarzała ten
 // sam fragment na kilku stronach i reszta dokumentu ginęła.

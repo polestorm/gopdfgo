@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -403,12 +404,12 @@ func length_(computer *ComputedStyle, value pr.TaggedDim, fontSize pr.Float, pix
 		case pr.Em:
 			result = value.Value * fontSize
 		case pr.Rem:
-			result = value.Value * computer.rootStyle.GetFontSize().Value
+			result = value.Value * computer.rootReference().GetFontSize().Value
 		case pr.Lh:
 			line, _ := text.StrutLayout(computer, computer.textContext)
 			result = value.Value * line
 		case pr.Rlh:
-			line, _ := text.StrutLayout(computer.rootStyle, computer.textContext)
+			line, _ := text.StrutLayout(computer.rootReference(), computer.textContext)
 			result = value.Value * line
 		// gopdfgo: cap, ic i jednostki względem fontu elementu głównego (CSS Values 4 § 6.1.1, 6.1.2);
 		// źródło ich nie znało
@@ -977,15 +978,33 @@ func fontSize(computer *ComputedStyle, _ pr.KnownProp, _value pr.CssProperty) pr
 	}
 }
 
+// rootReference (gopdfgo) zwraca styl, do którego odnoszą się rem, rlh, rex, rch, rcap i ric. Dla elementu głównego to
+// on sam, a w jego własnym font-size (dla rlh także w line-height) wartości początkowe (CSS Values 4 § 6.1.1, 6.1.2).
+// Źródło podstawiało mu zawsze sam początkowy font-size: html { font-size: 20px; margin: 1rem } dawało margines
+// 16px, a pozostałe jednostki kończyły układ paniką.
+func (c *ComputedStyle) rootReference() pr.StyleAccessor {
+	if _, isElement := c.element.(*utils.HTMLNode); !isElement || c.parentStyle != nil {
+		if c.rootStyle == nil {
+			return pr.InitialValues
+		}
+		return c.rootStyle
+	}
+	if slices.Contains(c.inProgress, pr.PFontSize) {
+		return pr.InitialValues
+	}
+	if slices.Contains(c.inProgress, pr.PLineHeight) {
+		own := c.Copy()
+		own.SetLineHeight(pr.InitialValues.GetLineHeight())
+		return own
+	}
+	return c
+}
+
 // rootFontRatio (gopdfgo) zwraca długość jednostki rex, rch, rcap albo ric: metrykę fontu elementu
-// głównego w jego rozmiarze (CSS Values 4 § 6.1.2). Dla samego elementu głównego (font-size) bez
-// znanego stylu przyjmuje wartości początkowe.
+// głównego w jego rozmiarze (CSS Values 4 § 6.1.2).
 func rootFontRatio(computer *ComputedStyle, unit pr.Unit, fonts text.FontConfiguration) pr.Float {
 	kind := map[pr.Unit]text.RatioKind{pr.Rex: text.RatioEx, pr.Rch: text.RatioCh, pr.Rcap: text.RatioCap, pr.Ric: text.RatioIc}[unit]
-	root := computer.rootStyle
-	if root == nil {
-		root = pr.InitialValues
-	}
+	root := computer.rootReference()
 	return root.GetFontSize().Value * text.FontRatio(root, computer.cache, kind, fonts)
 }
 

@@ -545,11 +545,7 @@ func (sf *StyleFor) setComputedStyles(element, parent Element,
 		if node, ok := parent.(*utils.HTMLNode); parent != nil && (ok && node != nil) {
 			panic("parent should be nil here")
 		}
-		rootStyle_ = pr.Properties{
-			// When specified on the font-size property of the Root Element, the
-			// rem units refer to the property’s initial value.
-			pr.PFontSize: pr.InitialValues.GetFontSize(),
-		}
+		// rootStyle_ zostaje nil: jednostki względem elementu głównego liczy tu rootReference
 	} else {
 		if parent == nil {
 			panic("parent shouldn't be nil here")

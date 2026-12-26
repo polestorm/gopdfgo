@@ -3246,6 +3246,10 @@ Wspólne dla obu katalogów:
   - dalszy ciąg elementu kolumny stoi na górze fragmentu także przy `justify-content: flex-end` (§ 5.1);
   - dzieci pozycjonowane bezwzględnie należą do pierwszego fragmentu; w źródle były rysowane na każdej stronie;
   - wznowienie treści wylewającej się z elementu kolumny nie jest brane za stan linii (błąd gopdfgo).
+- 2026-12-26, znalezione przez `htmlpdf.FuzzRender`: `webrender/html/tree/style.go` i `computed_values.go`
+  (`rootReference`): `rem`, `rlh`, `rex`, `rch`, `rcap` i `ric` na elemencie głównym odnoszą się do niego samego, a w jego
+  `font-size` (`rlh` także w `line-height`) do wartości początkowych (CSS Values 4 § 6.1.2). W źródle `rem` brało tam
+  zawsze 16px, a `rlh` (w naszym kodzie też pozostałe) kończyło układ paniką.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 
