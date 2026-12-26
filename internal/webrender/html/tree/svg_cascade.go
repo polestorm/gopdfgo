@@ -122,25 +122,9 @@ func (s StyleFor) sortedRawDeclarations(element *utils.HTMLNode, matches []svgMa
 // serializeResolvingVars zapisuje wartość deklaracji, zastępując var() wartościami zmiennych
 // elementu (CSS Variables 1 § 3).
 func serializeResolvingVars(tokens []pa.Token, variables map[string]pr.RawTokens) string {
-	hasVar := false
-	for _, token := range tokens {
-		if validation.HasVar(token) {
-			hasVar = true
-			break
-		}
-	}
-	if !hasVar {
-		return pa.Serialize(tokens)
-	}
-	var solved []pa.Token
-	for _, token := range tokens {
-		if resolved := resolveVar(variables, token, utils.Set{}); resolved != nil {
-			solved = append(solved, resolved...)
-		} else if validation.HasVar(token) {
-			return "" // zmienna bez wartości: deklaracja nieważna w chwili obliczania
-		} else {
-			solved = append(solved, token)
-		}
+	solved, ok := pa.SubstituteVars(tokens, lookupVariable(variables))
+	if !ok {
+		return "" // zmienna bez wartości: deklaracja nieważna w chwili obliczania
 	}
 	return pa.Serialize(solved)
 }

@@ -525,26 +525,8 @@ func checkStringOrElementFunction(stringOrElement string, token Token) (out pr.C
 
 // HasVar returns true if [token] is a var(...),
 // or is a function with any var()
-func HasVar(token Token) bool {
-	name, args := pa.ParseFunction(token)
-	if name == "" {
-		return false
-	}
-	if name == "var" && len(args) != 0 {
-		// TODO: we should check authorized tokens
-		// https://drafts.csswg.org/css-syntax-3/#typedef-declaration-value
-		ident, ok := args[0].(pa.Ident)
-		return ok && strings.HasPrefix(ident.Value, "--")
-	}
-
-	// recurse
-	for _, arg := range args {
-		if HasVar(arg) {
-			return true
-		}
-	}
-	return false
-}
+// gopdfgo: zob. parser/vars.go
+func HasVar(token Token) bool { return pa.HasVar(token) }
 
 func checkAttrFunction(token pa.FunctionBlock, allowedType string) (out pr.AttrData) {
 	name, args := pa.ParseFunction(token)

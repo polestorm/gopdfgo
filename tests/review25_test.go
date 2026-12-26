@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/polestorm/gopdfgo/htmlpdf"
 )
@@ -52,11 +53,15 @@ func TestReviewNoPanic(t *testing.T) {
 		"aspect-ratio-broken": `<svg width="9" height="9" viewBox="0 0 1 1" preserveAspectRatio="xMid"></svg>`,
 		"short-trns":          `<img src="data:image/png;base64,` + shortTRNS() + `">`,
 		// znalezione przez FuzzRender: kilka grup stron kończy się na jednej stronie
-		"page-groups":     `<div style="page:a">a</div><div style="page:b"><div style="page:c">c<div style="page:d">d</div></div><div style="page:e">e</div></div><div style="page:f">f</div>`,
-		"huge-flex":       `<div style="display:flex;height:20000000px"></div>`,
-		"grid-padding":    `<style>@page{size:300px 200px}</style><div style="display:grid;padding-top:400px">a</div>`,
-		"grid-no-height":  `<style>@page{size:300px 100px;margin:50px}</style><div style="display:grid"><p>a<p>b</div>c`,
-		"blank-page-grid": `<style>html{display:grid}p{page:a;break-before:right}</style><p>a<p>b<p>c`,
+		"page-groups":      `<div style="page:a">a</div><div style="page:b"><div style="page:c">c<div style="page:d">d</div></div><div style="page:e">e</div></div><div style="page:f">f</div>`,
+		"huge-flex":        `<div style="display:flex;height:20000000px"></div>`,
+		"grid-padding":     `<style>@page{size:300px 200px}</style><div style="display:grid;padding-top:400px">a</div>`,
+		"grid-no-height":   `<style>@page{size:300px 100px;margin:50px}</style><div style="display:grid"><p>a<p>b</div>c`,
+		"var-root-missing": `<style>html{color:var(--x);font-size:var(--x)}</style>a`,
+		"var-root-inherit": `<style>html{--x:inherit;color:var(--x)}</style>a`,
+		"var-root-cycle":   `<style>html{--a:var(--b);--b:var(--a);color:var(--a);width:var(--b)}</style>a`,
+		"bolder-root":      `<style>html{font-weight:bolder}</style>a`,
+		"blank-page-grid":  `<style>html{display:grid}p{page:a;break-before:right}</style><p>a<p>b<p>c`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := htmlpdf.Render(context.Background(), []byte("<!DOCTYPE html>"+body), htmlpdf.Options{Fonts: testFonts(t)}); err != nil {
@@ -296,5 +301,48 @@ func TestReviewGridDecorationAcrossPages(t *testing.T) {
 				t.Errorf("dopełnienie %d, strona %d: %d pikseli różni się od flex", padding, i+1, n)
 			}
 		}
+	}
+}
+
+// var() w funkcjach, nawiasach, wartościach zastępczych i skrótach daje to samo co wartości wpisane wprost
+// (CSS Variables 1 § 3). Wcześniej m.in. drugie użycie zmiennej w jednej funkcji unieważniało deklarację.
+func TestReviewVariables(t *testing.T) {
+	const style = `<!DOCTYPE html><style>:root{--a:50px;--b:calc(var(--a) + var(--a));--n:90;--c:red;--m:var(--a) var(--a);--two:2}
+	  div{background:green;height:20px;width:20px}`
+	for name, css := range map[string][2]string{
+		"twice":          {`width:calc(var(--a) + var(--a))`, `width:calc(50px + 50px)`},
+		"nested":         {`width:calc(var(--a) + min(20px, 30px))`, `width:70px`},
+		"parentheses":    {`width:calc((var(--a) + 10px) * 2)`, `width:120px`},
+		"chain":          {`width:calc(var(--b) + var(--a))`, `width:150px`},
+		"color":          {`background:rgb(var(--n), var(--n), 0)`, `background:rgb(90, 90, 0)`},
+		"gradient":       {`background:linear-gradient(var(--c), rgb(1,2,3))`, `background:linear-gradient(red, rgb(1,2,3))`},
+		"fallback":       {`width:var(--zz, calc(var(--a) + min(20px,30px)))`, `width:70px`},
+		"fallback-comma": {`font-family:var(--zz, Nope, monospace)`, `font-family:Nope, monospace`},
+		"list":           {`margin:var(--m)`, `margin:50px 50px`},
+		"shorthand":      {`border:var(--a) solid var(--c)`, `border:50px solid red`},
+		"grid":           {`display:grid;grid-template-columns:repeat(var(--two), minmax(0, 1fr))`, `display:grid;grid-template-columns:repeat(2, minmax(0, 1fr))`},
+		"declared-above": {`--a:10px;width:var(--b)`, `width:100px`},
+		"inherit":        {`--a:inherit;width:var(--a)`, `width:50px`},
+		"initial":        {`--a:initial;width:var(--a, 30px)`, `width:30px`},
+		"cycle":          {`--p:var(--q);--q:var(--p);width:var(--p, 40px)`, `width:40px`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			body := "}</style><div>a<i>b</i></div>"
+			got, want := renderString(t, style+"div{"+css[0]+body).PDF, renderString(t, style+"div{"+css[1]+body).PDF
+			if !bytes.Equal(got, want) {
+				t.Errorf("%s daje inny PDF niż %s", css[0], css[1])
+			}
+		})
+	}
+
+	// zmienne podwajające się nawzajem: 2^60 tokenów, deklaracja jest nieważna
+	bomb := "--v0:1px;"
+	for i := range 60 {
+		bomb += fmt.Sprintf("--v%d:f(var(--v%d)) var(--v%d);", i+1, i, i)
+	}
+	start := time.Now()
+	renderString(t, "<style>html{"+bomb+"width:var(--v60)}</style>a")
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("podwajanie zmiennych: %v", d)
 	}
 }

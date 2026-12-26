@@ -196,7 +196,7 @@ func TestVariableInFunctionMissing(t *testing.T) {
 	// błędna deklaracja jest zgłaszana raz, a nie raz na element (w źródle 4)
 	tu.AssertEqual(t, len(gotL), 2)
 	tu.AssertEqual(t, strings.Contains(gotL[0], "no value"), true)
-	tu.AssertEqual(t, strings.Contains(gotL[1], "invalid value"), true)
+	tu.AssertEqual(t, strings.Contains(gotL[1], "no value"), true) // gopdfgo: brak zmiennej także w funkcji
 	html := unpack1(page)
 	body := unpack1(html)
 	section := unpack1(body)

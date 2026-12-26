@@ -999,7 +999,11 @@ func fontWeight(computer *ComputedStyle, _ pr.KnownProp, _value pr.CssProperty) 
 	case "bold":
 		out = 700
 	case "bolder", "lighter":
-		out = relativeFontWeight(computer.parentStyle.GetFontWeight().Int, value.String == "bolder")
+		parentWeight := 400 // gopdfgo: element główny; w źródle html { font-weight: bolder } dawało panikę
+		if computer.parentStyle != nil {
+			parentWeight = computer.parentStyle.GetFontWeight().Int
+		}
+		out = relativeFontWeight(parentWeight, value.String == "bolder")
 	default:
 		out = value.Int
 	}

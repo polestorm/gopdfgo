@@ -890,18 +890,20 @@ func newComputedStyle(parentStyle pr.ElementStyle, cascaded cascadedStyle,
 		out.shared = share.values[key]
 	}
 	if out.shared == nil {
-		out.shared = &sharedValues{variables: make(map[string]pr.RawTokens)}
-		// inherit the variables
+		out.shared = &sharedValues{}
+		var inherited, own map[string]pr.RawTokens
 		if parentStyle != nil {
-			for k, v := range parentStyle.Variables() {
-				out.shared.variables[k] = v
-			}
+			inherited = parentStyle.Variables()
 		}
 		for k, v := range cascaded {
 			if k.Var != "" {
-				out.shared.variables[k.Var] = v.value.(pr.RawTokens)
+				if own == nil {
+					own = make(map[string]pr.RawTokens)
+				}
+				own[k.Var] = v.value.(pr.RawTokens)
 			}
 		}
+		out.shared.variables = computeVariables(inherited, own)
 		if sharable {
 			share.values[key] = out.shared
 		}
@@ -968,25 +970,13 @@ func (c *ComputedStyle) cascadeValue(key pr.PropKey) (value pr.DeclaredValue, sa
 		}
 	}
 
-	if value == pr.Inherit && c.isRootElement() {
-		// On the root element, "inherit" from initial values
-		value = pr.Initial
-	}
-
 	parent_style := c.parentStyle
 	if rawTokens, isPending := value.(pr.RawTokens); isPending { // Property with pending values, validate them.
-		var solvedTokens []Token
-		for _, token := range rawTokens {
-			tokens := resolveVar(c.variables, token, utils.Set{})
-			if tokens == nil {
-				solvedTokens = append(solvedTokens, token)
-			} else {
-				solvedTokens = append(solvedTokens, tokens...)
-			}
-		}
+		solvedTokens, ok := pa.SubstituteVars(rawTokens, lookupVariable(c.variables))
+		solvedTokens = pa.RemoveWhitespace(solvedTokens)
 		var err error
-		if len(solvedTokens) == 0 {
-			err = errors.New("no value")
+		if !ok || len(solvedTokens) == 0 {
+			solvedTokens, err = rawTokens, errors.New("no value")
 		} else if shortand != 0 {
 			// the tokens must be expanded (shortand are never variable)
 			value, err = validation.ExpandValidatePending(key.KnownProp, shortand, solvedTokens)
@@ -997,7 +987,9 @@ func (c *ComputedStyle) cascadeValue(key pr.PropKey) (value pr.DeclaredValue, sa
 			logger.WarningLogger.Printf("Ignored `%s: %s`, %s",
 				key, pa.Serialize(solvedTokens), err)
 
-			if pr.Inherited.Has(key.KnownProp) {
+			// gopdfgo: element główny nie ma po czym dziedziczyć, więc dostaje wartość początkową (CSS Variables 1
+			// § 3.1: nieważna deklaracja działa jak unset); w źródle html { color: var(--brak) } dawało panikę
+			if pr.Inherited.Has(key.KnownProp) && !c.isRootElement() {
 				// Values in parent_style are already computed.
 				save = true
 				value = parent_style.Get(key)
@@ -1011,6 +1003,11 @@ func (c *ComputedStyle) cascadeValue(key pr.PropKey) (value pr.DeclaredValue, sa
 		}
 	}
 
+	// gopdfgo: po podstawieniu var(), które też może dać inherit; w źródle przed nim
+	if value == pr.Inherit && c.isRootElement() {
+		// On the root element, "inherit" from initial values
+		value = pr.Initial
+	}
 	if value == pr.Initial {
 		value = pr.InitialValues[key.KnownProp]
 		if !pr.InitialNotComputed.Has(key.KnownProp) {
@@ -2602,56 +2599,55 @@ func (styleFor StyleFor) SetPageComputedStylesT(pageType utils.PageElement, html
 	}
 }
 
-// Return tokens with resolved CSS variables.
-func resolveVar(computed map[string]pr.RawTokens, token Token, knownVariables utils.Set) []Token {
-	if !validation.HasVar(token) {
-		return nil
+// lookupVariable podaje podstawianiu var() wartości zmiennych elementu.
+func lookupVariable(variables map[string]pr.RawTokens) func(string) ([]Token, bool) {
+	return func(name string) ([]Token, bool) {
+		value, ok := variables[name]
+		return value, ok && len(pa.RemoveWhitespace(value)) != 0
 	}
+}
 
-	if knownVariables == nil {
-		knownVariables = make(utils.Set)
+// computeVariables (gopdfgo) wyznacza wartości zmiennych elementu z odziedziczonych i własnych. var() w wartości
+// zmiennej podstawia się na elemencie, który ją deklaruje, a potomkowie dziedziczą wynik (CSS Variables 1 § 2.2);
+// zmienna nieważna (cykl, brak wartości, initial) nie ma wartości. W źródle potomek dziedziczył zapis z var(),
+// więc jego własne zmienne zmieniały wartości wyliczone u przodka.
+func computeVariables(inherited, own map[string]pr.RawTokens) map[string]pr.RawTokens {
+	if len(own) == 0 {
+		return inherited // mapa jest tylko czytana
 	}
-
-	fn := token.(pa.FunctionBlock)
-	if utils.AsciiLower(fn.Name) != "var" {
-		arguments := []Token{}
-		for _, argument := range fn.Arguments {
-			if _, isFunction := argument.(pa.FunctionBlock); isFunction {
-				arguments = append(arguments, resolveVar(computed, argument, knownVariables)...)
-			} else {
-				arguments = append(arguments, argument)
+	out := make(map[string]pr.RawTokens, len(inherited)+len(own))
+	for name, value := range inherited {
+		out[name] = value
+	}
+	raw := make(map[string]pr.RawTokens, len(own))
+	for name, value := range own {
+		if tokens := pa.RemoveWhitespace(value); len(tokens) == 1 {
+			if keyword, ok := tokens[0].(pa.Ident); ok {
+				switch utils.AsciiLower(keyword.Value) {
+				case "inherit", "unset", "revert", "revert-layer":
+					continue
+				case "initial":
+					value = nil
+				}
 			}
 		}
-		token = pa.NewFunctionBlock(token.Pos(), fn.Name, arguments)
-		if resolved := resolveVar(computed, token, knownVariables); len(resolved) != 0 {
-			return resolved
+		raw[name] = value
+	}
+	lookup := func(name string) ([]Token, bool) {
+		if value, ok := raw[name]; ok {
+			return value, len(pa.RemoveWhitespace(value)) != 0
 		}
-		return []Token{token}
+		value, ok := inherited[name]
+		return value, ok
 	}
-
-	_, args := pa.ParseFunction(token)
-	// first arg is name, next args are default value
-	varNameToken, default_ := args[0], args[1:]
-	variableName := varNameToken.(pa.Ident).Value
-	if knownVariables.Has(variableName) {
-		return nil // endless recursion, returned value is nothing
-	} else {
-		knownVariables.Add(variableName)
-	}
-
-	source := default_
-	if l := computed[variableName]; len(l) != 0 {
-		source = l
-	}
-	computedValue := []Token{}
-	for _, value := range source {
-		if resolved := resolveVar(computed, value, knownVariables); resolved != nil {
-			computedValue = append(computedValue, resolved...)
+	for name := range raw {
+		if value, ok := pa.SubstituteVariable(name, lookup); ok {
+			out[name] = value
 		} else {
-			computedValue = append(computedValue, value)
+			delete(out, name)
 		}
 	}
-	return computedValue
+	return out
 }
 
 // parseListInteger czyta atrybut całkowitoliczbowy listy (start, value); pusty lub błędny daje false.

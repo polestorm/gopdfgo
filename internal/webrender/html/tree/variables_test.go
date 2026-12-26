@@ -354,7 +354,8 @@ func TestVariableShorthandBackgroundInvalid(t *testing.T) {
 }
 
 func TestVariableInitial(t *testing.T) {
-	defer tu.CaptureLogs().AssertNoLogs(t)
+	// gopdfgo: initial odbiera zmiennej wartość, więc deklaracja bez wartości zastępczej jest nieważna i zgłaszana
+	capt := tu.CaptureLogs()
 	// Regression test for #2075.
 	html, p := setupVar(t, `
       <style>
@@ -364,23 +365,24 @@ func TestVariableInitial(t *testing.T) {
       <p></p>
     `)
 	tu.AssertEqual(t, html.GetWidth(), p.GetWidth())
+	tu.AssertEqual(t, len(capt.Logs()), 1)
 }
 
 func TestVariableInitialDefault(t *testing.T) {
 	defer tu.CaptureLogs().AssertNoLogs(t)
 	// Regression test for #2075.
-	html, p := setupVar(t, `
+	_, p := setupVar(t, `
 	<style>
 	p { --var: initial; width: var(--var, 10px) }
 	</style>
 	<p></p>
 	`)
-	tu.AssertEqual(t, html.GetWidth(), p.GetWidth())
-	// tu.AssertEqual(t, style.GetWidth(), pr.FToPx(10))
+	// gopdfgo: CSS Variables 1 § 2 i § 3; źródło dawało auto
+	tu.AssertEqual(t, p.GetWidth(), pr.FToPx(10))
 }
 
 func TestVariableInitialDefaultVar(t *testing.T) {
-	defer tu.CaptureLogs().AssertNoLogs(t)
+	capt := tu.CaptureLogs() // gopdfgo: jak w TestVariableInitial
 	// Regression test for #2075.
 	html, style := setupVar(t, `
       <style>
@@ -389,6 +391,7 @@ func TestVariableInitialDefaultVar(t *testing.T) {
       <p></p>
     `)
 	tu.AssertEqual(t, html.GetWidth(), style.GetWidth())
+	tu.AssertEqual(t, len(capt.Logs()), 1)
 }
 
 func TestVariableFallback(t *testing.T) {

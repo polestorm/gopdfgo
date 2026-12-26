@@ -3215,6 +3215,18 @@ Wspólne dla obu katalogów:
   dzielona między strony nie powtarza marginesu, obramowania i dopełnienia na podziale (CSS Fragmentation 3 § 5.4),
   jak blok i flex; źródło powtarzało je na każdej stronie. Jej fragment przed podziałem między wierszami sięga
   dolnej krawędzi strony (§ 5.1).
+- 2026-12-26, znalezione przez `htmlpdf.FuzzRender` i przy jego poprawianiu, podstawianie `var()` napisane od nowa ze
+  specyfikacji CSS Custom Properties 1 (`webrender/css/parser/vars.go`; używają go `html/tree/style.go`,
+  `html/tree/svg_cascade.go` i `svg/vars.go`, `resolveVar` ze źródła usunięte):
+  - źródło drugie użycie zmiennej w jednej funkcji brało za cykl, gubiło funkcje zagnieżdżone bez `var()`, nie
+    zaglądało do nawiasów i gubiło przecinki wartości zastępczej, więc np. `calc(var(--a) + var(--a))` było pomijane;
+  - `var()` w wartości zmiennej podstawia się na elemencie, który ją deklaruje (§ 2.2); `initial`, `inherit` i `unset`
+    działają dla zmiennych; wynik większy niż 65 536 tokenów jest nieważny (§ 3.3);
+  - nieważna deklaracja na elemencie głównym daje wartość początkową; w źródle `html { color: var(--brak) }`,
+    zmienne wskazujące na siebie nawzajem i `html { font-weight: bolder }` (`computed_values.go`) dawały panikę;
+  - testy odziedziczone zmienione według specyfikacji: `TestVariableInitialDefault` (10px z wartości zastępczej, było
+    auto); `TestVariableInitial`, `TestVariableInitialDefaultVar` i `TestVariableInFunctionMissing` (ostrzeżenie „no
+    value”, wynik bez zmian).
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 
