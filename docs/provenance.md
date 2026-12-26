@@ -3227,6 +3227,15 @@ Wspólne dla obu katalogów:
   - testy odziedziczone zmienione według specyfikacji: `TestVariableInitialDefault` (10px z wartości zastępczej, było
     auto); `TestVariableInitial`, `TestVariableInitialDefaultVar` i `TestVariableInFunctionMissing` (ostrzeżenie „no
     value”, wynik bez zmian).
+- 2026-12-26, znalezione przez `htmlpdf.FuzzRender` i przy jego poprawianiu: `webrender/html/layout/flex.go`, wiersz
+  flex dzielony między strony (błędy gopdfgo z równoległego podziału elementów wiersza, nie źródła):
+  - element zaczęty na wcześniejszej stronie nie jest przesuwany na następną (zaczynał się od początku), a element
+    stojący na górze strony i od niej wyższy nie jest przesuwany ponownie; w obu przypadkach stron przybywało bez końca;
+  - element skończony wcześniej jest zastępowany pustym blokiem po wyznaczeniu szerokości: sąsiad nie przeskakuje
+    w bok, a tabela z `align-self: start` nie kończy układu paniką;
+  - element wyrównany do środka albo końca linii, który zaczyna się poniżej strony, przechodzi na następną bez układania
+    na tej, a jego dalszy ciąg stoi na górze strony (CSS Fragmentation 3 § 5.1); wcześniej jego treść ginęła;
+  - rozciągnięta siatka dostaje resztę wysokości linii jako samo tło (układ siatki kończył się paniką).
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

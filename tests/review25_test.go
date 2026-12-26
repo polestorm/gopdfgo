@@ -7,7 +7,10 @@ import (
 	"encoding/binary"
 	"fmt"
 	"hash/crc32"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +64,7 @@ func TestReviewNoPanic(t *testing.T) {
 		"var-root-inherit": `<style>html{--x:inherit;color:var(--x)}</style>a`,
 		"var-root-cycle":   `<style>html{--a:var(--b);--b:var(--a);color:var(--a);width:var(--b)}</style>a`,
 		"bolder-root":      `<style>html{font-weight:bolder}</style>a`,
+		"flex-table":       `<style>@page{size:200px 60px;margin:0}</style><div style="display:flex"><table style="align-self:start"><tr><td>a</table><p>a<br>b<br>c<br>d<br>e</p></div>`,
 		"blank-page-grid":  `<style>html{display:grid}p{page:a;break-before:right}</style><p>a<p>b<p>c`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -300,6 +304,65 @@ func TestReviewGridDecorationAcrossPages(t *testing.T) {
 			if n := differentPixels(test[i], reference[i]); n != 0 {
 				t.Errorf("dopełnienie %d, strona %d: %d pikseli różni się od flex", padding, i+1, n)
 			}
+		}
+	}
+}
+
+// Elementy wiersza flex wyższego niż strona zachowują na następnych stronach swoje miejsce, żaden nie ginie i żaden
+// się nie powtarza. Wcześniej element przesuwany albo zaczęty wracał bez końca (układ się zawieszał), element
+// wyrównany do środka albo końca linii ginął, a miejsce po elemencie skończonym znikało i sąsiad przeskakiwał w bok.
+func TestReviewFlexRowAcrossPages(t *testing.T) {
+	if _, err := exec.LookPath("pdftotext"); err != nil {
+		t.Skip("brak pdftotext")
+	}
+	const long = `<p>cc<br>dd<br>ee<br>ff<br>gg</p>`
+	word := regexp.MustCompile(`xMin="([\d.]+)"[^>]*>(\w+)</word>`)
+	for name, body := range map[string]string{
+		"start":       `<p style="align-self:start">aa</p>` + long,
+		"nested-flex": `<div style="display:flex;align-self:start"><p>aa</p></div>` + long,
+		"empty-flex":  long + `<div style="display:flex"></div>`,
+		"empty-grid":  `<div style="display:grid;height:500px;width:30px"></div>` + long,
+		"grid-center": `<div style="display:grid;align-self:center"><p>aa<p>bb</div>` + long,
+		"flex-end":    `<div style="display:flex;align-self:end;column-gap:5px"><p>aa</p><p>bb</p></div>` + long,
+		"flex-end2":   `<div style="display:flex;align-self:end"><p>aa</p></div><p style="height:200px">cc</p>`,
+		"auto-margin": `<div style="display:grid;margin-top:auto"><p>aa<p>bb</div>` + long,
+	} {
+		for _, size := range []string{"200px 60px", "200px 40px", "200px 25px", "0"} {
+			t.Run(name+"/"+size, func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+				defer cancel()
+				result, err := htmlpdf.Render(ctx, []byte(`<!DOCTYPE html><style>@page{size:`+size+`;margin:0}body,p{margin:0;font-size:12px}</style><div style="display:flex;column-gap:5px">`+body+`</div>end`),
+					htmlpdf.Options{Fonts: testFonts(t)})
+				if err != nil {
+					t.Fatal(strings.SplitN(err.Error(), "\n", 2)[0])
+				}
+				if size == "0" {
+					return // strona bez powierzchni: liczy się tylko to, że układ się kończy
+				}
+				file := filepath.Join(t.TempDir(), "a.pdf")
+				if err := os.WriteFile(file, result.PDF, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				out, err := exec.Command("pdftotext", "-bbox", file, "-").Output()
+				if err != nil {
+					t.Fatal(err)
+				}
+				columns, count := map[string]bool{}, map[string]int{}
+				for _, m := range word.FindAllStringSubmatch(string(out), -1) {
+					count[m[2]]++
+					if m[2] != "aa" && m[2] != "bb" && m[2] != "end" {
+						columns[m[1]] = true
+					}
+				}
+				for _, want := range regexp.MustCompile(`\b(aa|bb|cc|dd|ee|ff|gg)\b`).FindAllString(body+" ", -1) {
+					if count[want] != 1 {
+						t.Errorf("%s: %d razy", want, count[want])
+					}
+				}
+				if count["end"] != 1 || len(columns) != 1 {
+					t.Errorf("end: %d razy, położenia kolumny: %v", count["end"], columns)
+				}
+			})
 		}
 	}
 }

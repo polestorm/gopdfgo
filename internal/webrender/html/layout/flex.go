@@ -415,8 +415,8 @@ func flexLayout(context *layoutContext, box_ Box, bottomSpace pr.Float, skipStac
 	}
 
 	// gopdfgo: wznowienie linii, w której elementy dzieliły się między strony równolegle (zob. lineResume
-	// niżej). Elementy, które skończyły się na poprzedniej stronie, zastępujemy pustymi, niewidocznymi
-	// kopiami, żeby pozostałe zachowały swoje miejsce i szerokość.
+	// niżej). Elementy, które skończyły się na poprzedniej stronie, zastępujemy pustymi pudełkami dopiero po
+	// wyznaczeniu rozmiarów głównych (przed krokiem 7), żeby pozostałe zachowały swoje miejsce i szerokość.
 	lineSkip := parallelLineState(skipStack)
 	if lineSkip != nil {
 		skipStack = nil
@@ -425,11 +425,11 @@ func flexLayout(context *layoutContext, box_ Box, bottomSpace pr.Float, skipStac
 			if !inLine || !child.Box().IsFlexItem {
 				continue
 			}
-			if resume == nil {
-				children[position] = finishedFlexItem(child, isStretchedFlexItem(child, box))
-			} else if len(resume) == 0 {
+			if resume != nil && len(resume) == 0 {
 				// element przesunięty w całości z poprzedniej strony (zob. linePushed niżej)
 				children[position] = pushedFlexItem(child, context.flexPushOffset[resumeKey(resume)])
+			} else if len(resume) != 0 {
+				children[position] = resumedFlexItem(child, box)
 			}
 		}
 	}
@@ -458,6 +458,13 @@ func flexLayout(context *layoutContext, box_ Box, bottomSpace pr.Float, skipStac
 		}
 		return first
 	}
+	// finishedBefore: element, który skończył się na wcześniejszej stronie
+	finishedBefore := func(index int) bool {
+		resume, inLine := lineSkip[index]
+		return inLine && resume == nil
+	}
+	// resumedBefore: element zaczęty na wcześniejszej stronie, z którego została reszta
+	resumedBefore := func(index int) bool { return len(lineSkip[index]) != 0 }
 	// pushedBefore: element już raz przesunięty na tę stronę; drugi raz go nie przesuwamy
 	pushedBefore := func(index int) bool {
 		resume, inLine := lineSkip[index]
@@ -466,12 +473,17 @@ func flexLayout(context *layoutContext, box_ Box, bottomSpace pr.Float, skipStac
 	pageEdge := context.pageBottom - bottomSpace
 	// mayPush: element przesunięty już na tę stronę można przesunąć znowu tylko wtedy, gdy jego odległość od
 	// góry następnej strony maleje (np. element wyrównany do końca linii wyższej niż dwie strony); inaczej
-	// przesuwanie nie miałoby końca
+	// przesuwanie nie miałoby końca. Element zaczęty wcześniej nie jest przesuwany nigdy: przesunięty zaczyna
+	// się od początku, więc jego treść powtarzałaby się bez końca. Odległość liczymy od zera, bo element
+	// stojący już na górze strony i od niej wyższy nie zyskuje nic na kolejnym przesunięciu.
 	mayPush := func(index int, top pr.Float) bool {
+		if finishedBefore(index) || resumedBefore(index) {
+			return false
+		}
 		if !pushedBefore(index) {
 			return true
 		}
-		return top-pageEdge < context.flexPushOffset[resumeKey(lineSkip[index])]-0.5
+		return max(top-pageEdge, 0) < context.flexPushOffset[resumeKey(lineSkip[index])]-0.5
 	}
 	pushItem := func(pushed map[int]tree.ResumeStack, index int, top pr.Float) {
 		marker := tree.ResumeStack{}
@@ -1271,6 +1283,24 @@ restartCollapsed:
 					child.Style.GetFlexGrow() == 0 && child.Style.GetFlexShrink() == 0
 				child.IndefiniteHeight = mainIsIndefinite && !inflexible &&
 					(specified.Tag == pr.Auto || specified.Unit == pr.Perc || basis.Tag != pr.Auto)
+			}
+		}
+	}
+
+	// gopdfgo: elementy skończone na wcześniejszej stronie trzymają w wierszu swoje miejsce: ich szerokość
+	// wyznacza treść (wyżej), a dalej są już puste. Wcześniej treść znikała przed wyznaczeniem szerokości,
+	// więc element o szerokości auto kurczył się do zera i jego sąsiad przeskakiwał w bok.
+	for _, line := range flexLines {
+		for position, v := range line.line {
+			if !v.box.Box().IsFlexItem || struts[v.box.Box()] {
+				continue
+			}
+			// siatka rozciągnięta do linii wyższej niż strona: zostało samo tło w reszcie wysokości, której
+			// układ siatki nie zna
+			_, remainder := lineSkip[v.index].Remainder()
+			gridRemainder := remainder && bo.GridT.IsInstance(v.box)
+			if finishedBefore(v.index) || gridRemainder {
+				line.line[position].box = finishedFlexItem(v.box, gridRemainder || isStretchedFlexItem(v.box, box))
 			}
 		}
 	}
@@ -2129,14 +2159,17 @@ restartCollapsed:
 		// gopdfgo: linia wiersza, która w całości zaczyna się poniżej strony, przechodzi na następną
 		// cała, a odstęp row-gap przed nią jest obcinany na podziale (CSS Align 3 § 8.1). Bez tego jej
 		// elementy przechodziły pojedynczo (pushItem) z przesunięciem o część odstępu wystającą za stronę.
-		if parallel && !lineStartsFragment {
+		itemTop := func(item *bo.BoxFields) pr.Float { return item.PositionY + item.MarginTop.V() }
+		highestItem := pr.Inf // najwyższa górna krawędź elementu linii
+		if parallel {
 			lineTop, anyItem := pr.Inf, false
 			for _, v := range line.line {
 				if v.box.Box().IsFlexItem {
 					lineTop, anyItem = min(lineTop, v.box.Box().PositionY), true
+					highestItem = min(highestItem, itemTop(v.box.Box()))
 				}
 			}
-			if anyItem && lineTop >= pageEdge {
+			if anyItem && lineTop >= pageEdge && !lineStartsFragment {
 				resumeAt = tree.ResumeStack{line.line[0].index: nil}
 				break
 			}
@@ -2155,6 +2188,14 @@ restartCollapsed:
 				if columnShift != 0 {
 					v.box.Translate(0, -columnShift, false)
 				}
+				// gopdfgo: element zaczynający się poniżej strony przechodzi na następną bez układania na tej.
+				// Kontener flex, siatka i tabela ułożone poza stroną zgłaszały podział w swojej treści i to, co
+				// przed nim, ginęło.
+				if highestItem < pageEdge && itemTop(child) >= pageEdge && mayPush(i, itemTop(child)) {
+					pushItem(linePushed, i, itemTop(child))
+					childSkipStack = nil
+					continue
+				}
 				itemSkip := pickSkip(i, childSkipStack)
 				_, resumedRemainder := itemSkip.Remainder()
 				plannedHeight := child.MarginHeight()
@@ -2168,8 +2209,11 @@ restartCollapsed:
 				// zaczynającej się w środku fragmentu do podziału nie przylega (test WPT
 				// css-break/flexbox/multi-line-row-flex-fragmentation-064-print).
 				itemPageIsEmpty := pageIsEmpty
+				// gopdfgo: element stojący niżej niż sąsiad z linii (wyrównany do środka albo końca, przesunięty
+				// z poprzedniej strony) ma nad sobą miejsce, więc gdy nie mieści się na stronie, może przejść dalej
+				lowered := parallel && itemTop(child) > highestItem+0.5 && mayPush(i, itemTop(child))
 				if main == pr.PWidth {
-					itemPageIsEmpty = pageIsEmpty && lineStartsFragment
+					itemPageIsEmpty = pageIsEmpty && lineStartsFragment && !lowered
 				} else {
 					itemPageIsEmpty = pageIsEmpty && len(finalLines[lineIndex]) == 0
 				}
@@ -2185,10 +2229,14 @@ restartCollapsed:
 				if clipsBlockOverflow(box) {
 					childResumeAt = nil // dalszy ciąg byłby przycięty przez kontener
 				}
-				if newChild == nil && parallel && mayPush(i, child.PositionY+child.MarginTop.V()) && len(box.Children) > flexItemsBefore {
+				if newChild == nil && parallel && resumedBefore(i) {
+					// gopdfgo: reszta elementu nie zmieściła się także na tej stronie: czeka z tym samym miejscem
+					// wznowienia
+					linePushed[i] = itemSkip
+				} else if newChild == nil && parallel && mayPush(i, itemTop(child)) && (lowered || len(box.Children) > flexItemsBefore) {
 					// gopdfgo: element zaczynający się poniżej strony przechodzi na następną sam, reszta
 					// linii jest układana dalej
-					pushItem(linePushed, i, child.PositionY+child.MarginTop.V())
+					pushItem(linePushed, i, itemTop(child))
 				} else if newChild == nil {
 					if len(box.Children) == flexItemsBefore && !pageIsEmpty && skip == 0 {
 						// gopdfgo: pierwszy element nie zmieścił się na stronie, a z kontenera nic jeszcze
@@ -2658,7 +2706,6 @@ func parallelLineState(stack tree.ResumeStack) map[int]tree.ResumeStack {
 	return out
 }
 
-// finishedFlexItem zwraca pustą kopię elementu flex, którego treść skończyła się na poprzedniej stronie.
 // forcedBreakBetweenFlexLines podaje, czy między dwiema kolejnymi liniami kontenera wierszowego jest
 // wymuszony podział strony.
 func forcedBreakBetweenFlexLines(context *layoutContext, previous, next flexLine) bool {
@@ -2905,32 +2952,49 @@ func ratioBaseSize(item Box, container, parentBox *bo.BoxFields, main pr.KnownPr
 	return max(cross, 0) / ratio, true
 }
 
+// finishedFlexItem zwraca puste pudełko blokowe w miejsce elementu wiersza flex, którego treść skończyła się na
+// wcześniejszej stronie. Ma szerokość wyznaczoną przez algorytm flex i wysokość auto; pudełko blokowe, bo tabela
+// bez wierszy, kontener flex albo obraz miałyby własny układ i własną wysokość.
+//
 // Element rozciągany do wysokości linii (stretched) zostaje widoczny, bez górnego obramowania i odstępu:
 // jego tło i boczne obramowanie ciągną się obok sąsiada, który nadal się dzieli. Pozostałe są niewidoczne
 // i tylko trzymają miejsce.
 func finishedFlexItem(item Box, stretched bool) Box {
-	empty := item.Copy()
-	if bo.ParentT.IsInstance(item) {
-		empty = bo.CopyWithChildren(item, nil)
+	if _, isReplaced := item.(bo.ReplacedBoxITF); isReplaced {
+		stretched = false // obraz nie dzieli się między strony
 	}
+	empty := &bo.BlockBox{BoxFields: *item.Box()}
+	empty.Children = nil
+	empty.IsTableWrapper = false
 	style := item.Box().Style.Copy()
+	zero := pr.ZeroPixels.Tagged()
 	style.SetHeight(pr.TagToV(pr.Auto))
-	style.SetMinHeight(pr.ZeroPixels.Tagged())
+	style.SetMinHeight(zero)
+	style.SetAspectRatio(0)
+	// margines, obramowanie i odstęp zostają na stronie, na której element się zaczął
+	style.SetMarginTop(zero)
+	empty.Height, empty.MinHeight, empty.MarginTop = pr.AutoF, pr.Float(0), pr.Float(0)
 	if stretched {
-		style.SetBorderTopWidth(pr.ZeroPixels.Tagged())
-		style.SetPaddingTop(pr.ZeroPixels.Tagged())
-		style.SetMarginTop(pr.ZeroPixels.Tagged())
+		style.SetBorderTopWidth(zero)
+		style.SetPaddingTop(zero)
+		empty.BorderTopWidth, empty.PaddingTop = 0, pr.Float(0)
 	} else {
 		style.SetVisibility("hidden")
-		// margines elementu zostaje na stronie, na której element się zaczął
-		style.SetMarginTop(pr.ZeroPixels.Tagged())
+		for _, set := range []func(pr.TaggedDim){
+			style.SetMarginBottom, style.SetPaddingTop, style.SetPaddingBottom,
+			style.SetBorderTopWidth, style.SetBorderBottomWidth,
+		} {
+			set(zero)
+		}
+		empty.MarginBottom, empty.PaddingTop, empty.PaddingBottom = pr.Float(0), pr.Float(0), pr.Float(0)
+		empty.BorderTopWidth, empty.BorderBottomWidth = 0, 0
 		// gopdfgo: kopia ma wysokość auto, więc bez tego byłaby rozciągana do wysokości linii dzielonego
 		// sąsiada i, gdy ta jest wyższa niż strona, sama dzieliłaby się dalej (resztą wysokości), a na
 		// ostatniej stronie stawała się znowu widoczna (CSS Fragmentation 3 § 5.1: element, który skończył
 		// się wcześniej, nie ma dalszych fragmentów)
 		style.SetAlignSelf(pr.JustifyOrAlign{pr.FlexStart})
 	}
-	empty.Box().Style = style
+	empty.Style = style
 	return empty
 }
 
@@ -2962,6 +3026,24 @@ func pushedFlexItem(item Box, offset pr.Float) Box {
 	return pushed
 }
 
+// resumedFlexItem zwraca element wiersza flex zaczęty na wcześniejszej stronie. Jego dalszy ciąg stoi na górze
+// strony także wtedy, gdy element jest wyrównany do środka albo końca linii: położenie w linii wyznaczyła strona,
+// na której się zaczął (CSS Fragmentation 3 § 5.1). Wyrównany od nowa stawał poniżej strony i jego treść ginęła.
+func resumedFlexItem(item Box, container *bo.BoxFields) Box {
+	autoMargin := item.Box().Style.GetMarginTop().Tag == pr.Auto
+	if isStretchedFlexItem(item, container) && !autoMargin {
+		return item
+	}
+	resumed := item.Copy()
+	style := item.Box().Style.Copy()
+	style.SetAlignSelf(pr.JustifyOrAlign{pr.FlexStart})
+	if autoMargin {
+		style.SetMarginTop(pr.ZeroPixels.Tagged())
+	}
+	resumed.Box().Style = style
+	return resumed
+}
+
 // isStretchedFlexItem mówi, czy element wiersza flex jest rozciągany do wysokości linii: align-self (albo
 // align-items kontenera) to stretch lub normal, a wysokość elementu jest auto.
 func isStretchedFlexItem(item Box, container *bo.BoxFields) bool {
@@ -2984,6 +3066,7 @@ func clipsBlockOverflow(box *bo.BoxFields) bool {
 // i nie jest elastyczna.
 func collapsedStrut(item Box, crossSize pr.Float, main pr.KnownProp) Box {
 	strut := bo.CopyWithChildren(item, nil)
+	strut.Box().IsTableWrapper = false // gopdfgo: pudełko tabeli bez tabeli kończyło układ paniką
 	style := item.Box().Style.Copy()
 	zero := pr.ZeroPixels.Tagged()
 	for _, set := range []func(pr.TaggedDim){
