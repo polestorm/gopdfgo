@@ -68,6 +68,8 @@ type SVGImage struct {
 	parentFontSize Fl
 	// hasLinks (gopdfgo): drzewo ma element <a> z celem (zob. LinkAreas)
 	hasLinks bool
+	// openReferences (gopdfgo): właśnie rysowane clipPath, maski i znaczniki (zob. followReference)
+	openReferences map[any]bool
 	// fontFaces (gopdfgo): reguły @font-face samodzielnego dokumentu (zob. fontfaces.go)
 	fontFaces *svgFontFaces
 	// documentMode (gopdfgo): rysowanie jako osobny dokument (DrawAsDocument), a nie obraz w trybie
@@ -215,14 +217,14 @@ func (svg *SVGImage) drawNode(dst backend.Canvas, node *svgNode, dims drawingDim
 
 		// clip
 		if cp, has := svg.definitions.clipPaths[node.clipPathID]; has {
-			svg.applyClipPath(dst, cp, node, dims)
+			svg.followReference(cp, func() { svg.applyClipPath(dst, cp, node, dims) })
 		}
 
 		// gopdfgo: maska działa na cały element razem z potomkami (CSS Masking 1 § 7), więc nakładamy
 		// ją przed rysowaniem; źródło robiło to po narysowaniu dzieci, przez co maska na <g> i na
 		// foreignObject nie obejmowała treści (test WPT will-change-under-mask)
 		if ma, has := svg.definitions.masks[node.maskID]; has {
-			svg.applyMask(dst, ma, node, dims)
+			svg.followReference(maskReference(node.maskID), func() { svg.applyMask(dst, ma, node, dims) })
 		}
 
 		// gopdfgo: treść elementu rysowana na podanym płótnie: wprost albo do grupy źródłowej filtra
@@ -308,6 +310,24 @@ func (svg *SVGImage) drawNode(dst backend.Canvas, node *svgNode, dims drawingDim
 	} else {
 		paintTask()
 	}
+}
+
+// maskReference to klucz maski w openReferences.
+type maskReference string
+
+// followReference (gopdfgo) woła draw, chyba że zasób target jest właśnie rysowany: odwołanie w kółko (np. maska
+// na treści tej samej maski) jest niepoprawne i nie ma skutku. Źródło rysowało je aż do przepełnienia stosu.
+func (svg *SVGImage) followReference(target any, draw func()) {
+	if svg.openReferences[target] {
+		logger.WarningLogger.Printf("SVG: circular reference to a clip path, mask or marker ignored")
+		return
+	}
+	if svg.openReferences == nil {
+		svg.openReferences = map[any]bool{}
+	}
+	svg.openReferences[target] = true
+	defer delete(svg.openReferences, target)
+	draw()
 }
 
 // vertices are the resolved vertices computed when drawing the shape
@@ -423,7 +443,9 @@ func (svg *SVGImage) drawMarkers(dst backend.Canvas, vertices []vertex, node *sv
 				}
 
 				// gopdfgo: kształt jest elementem kontekstu dla treści znacznika (SVG 2 § 13.4.1)
-				svg.withPaintContext(node, func() { svg.drawNode(dst, child, dims, paint) })
+				svg.followReference(marker, func() {
+					svg.withPaintContext(node, func() { svg.drawNode(dst, child, dims, paint) })
+				})
 			})
 		}
 

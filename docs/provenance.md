@@ -3263,6 +3263,14 @@ Wspólne dla obu katalogów:
   - `pages.go` (`emptyFragment`): fragment treści na stronie z samym elementem pływającym zbudowany od nowa; w źródle
     rodzeństwo przodków było na niej drukowane za wcześnie i drugi raz, a wznowienie w głębi kończyło się paniką;
   - `block.go` (`inFlowLayout`): pudełko z `clear` czeka na koniec elementu pływającego także na takiej stronie.
+- 2026-12-26, znalezione przez `htmlpdf.FuzzRender` i przy jego poprawianiu, odwołania w kółko w SVG, które przepełniały
+  stos (tego nie łapie `recover`, więc ginął cały proces):
+  - `webrender/svg/tree.go` (`inheritElement`): wzorem gradientu może być tylko gradient, a wzorca tylko wzorzec (SVG 2
+    § 14.2.2 i § 14.3.2); źródło brało każdy element, także własnego przodka. Przejęta treść jest kopią bez definicji
+    (`templateContent`), bo element dziedziczący może sam w niej leżeć; łańcuch takich wzorców nie rośnie już wykładniczo;
+  - `tree.go` (`inheritDefs`): definicje dziedziczą w stałej kolejności, a nie w kolejności mapy;
+  - `webrender/svg/svg.go` (`followReference`): `clip-path`, `mask` i znacznik wskazujące na zasób, który jest właśnie
+    rysowany, nie mają skutku i dają ostrzeżenie.
 
 ## Ustawienia silnika w `htmlpdf/render.go`
 

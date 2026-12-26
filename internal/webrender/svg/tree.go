@@ -3,7 +3,9 @@ package svg
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -277,8 +279,9 @@ func buildSVGContext(svgRoot *html.Node, baseURL string, urlFetcher utils.UrlFet
 
 // Handle inheritance of different defined elements lists.
 func (tree *svgContext) inheritDefs() {
-	for _, element := range tree.defs {
-		if t := element.tag; t == "linearGradient" || t == "radialGradient" || t == "pattern" {
+	// gopdfgo: stała kolejność, bo przy odwołaniach w kółko wynik zależy od elementu, od którego zaczynamy
+	for _, id := range slices.Sorted(maps.Keys(tree.defs)) {
+		if element := tree.defs[id]; isGradientTag(element.tag) || element.tag == "pattern" {
 			tree.inheritElement(element)
 		}
 	}
@@ -294,7 +297,9 @@ func (tree *svgContext) inheritElement(node *cascadedNode) {
 	delete(node.attrs, "href")
 
 	parent := tree.defs[parseURLFragment(url)]
-	if parent == nil {
+	// gopdfgo: wzorem gradientu może być tylko gradient, a wzorca tylko wzorzec (SVG 2 § 14.2.2 i § 14.3.2,
+	// atrybut href). Źródło brało każdy element, także własnego przodka, np. <svg>.
+	if parent == nil || (parent.tag != node.tag && !(isGradientTag(parent.tag) && isGradientTag(node.tag))) {
 		return
 	}
 	tree.inheritElement(parent)
@@ -309,11 +314,33 @@ func (tree *svgContext) inheritElement(node *cascadedNode) {
 	// tylko atrybuty, więc gradient z samym href nic nie rysował.
 	if node.tag == "pattern" {
 		if len(node.children) == 0 {
-			node.children = parent.children
+			node.children = templateContent(parent.children)
 		}
 	} else if !hasStops(node) && hasStops(parent) {
-		node.children = parent.children
+		node.children = templateContent(parent.children)
 	}
+}
+
+func isGradientTag(tag string) bool { return tag == "linearGradient" || tag == "radialGradient" }
+
+// definitionTags to elementy, które nie są rysowane wprost, tylko przez odwołanie do ich id.
+var definitionTags = utils.NewSet("clipPath", "defs", "filter", "linearGradient", "marker", "mask", "pattern",
+	"radialGradient", "symbol")
+
+// templateContent (gopdfgo) kopiuje treść wzorca albo gradientu wskazanego przez href bez definicji: te są
+// zarejestrowane w swoim pierwotnym miejscu. Element dziedziczący może sam leżeć w tej treści i współdzielone
+// dzieci tworzyłyby wtedy cykl w drzewie (przepełnienie stosu w processNode).
+func templateContent(children []*cascadedNode) []*cascadedNode {
+	var out []*cascadedNode
+	for _, child := range children {
+		if definitionTags.Has(child.tag) {
+			continue
+		}
+		clone := *child
+		clone.children = templateContent(child.children)
+		out = append(out, &clone)
+	}
+	return out
 }
 
 // hasStops mówi, czy gradient ma choć jeden element <stop> wśród dzieci.

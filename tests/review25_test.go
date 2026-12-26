@@ -535,3 +535,49 @@ func TestReviewContentAfterPushedFloat(t *testing.T) {
 		})
 	}
 }
+
+// Odwołania w kółko w SVG przepełniały stos, a tego nie łapie recover: ginął cały proces. Takie odwołanie nie ma
+// skutku, a reszta rysunku zostaje: dokument jest taki sam jak bez niego (SVG 2 § 14.2.2 i § 14.3.2: wzorem
+// gradientu jest gradient, a wzorca wzorzec).
+func TestReviewCircularReferences(t *testing.T) {
+	for name, c := range map[string]struct{ circular, plain string }{
+		"pattern-svg-root": {
+			`<svg id="m"><defs><pattern id="e" href="#m"/></defs><rect width="50" height="50" fill="url(#e) red"/></svg>`,
+			`<svg id="m"><defs><pattern id="e"/></defs><rect width="50" height="50" fill="url(#e) red"/></svg>`,
+		},
+		"pattern-in-its-template": {
+			`<svg><pattern id="o" width="1" height="1"><g><pattern id="e" href="#o"/><rect width="9" height="9" fill="red"/></g></pattern><rect width="50" height="50" fill="url(#e)"/></svg>`,
+			`<svg><pattern id="e" width="1" height="1"><g><rect width="9" height="9" fill="red"/></g></pattern><rect width="50" height="50" fill="url(#e)"/></svg>`,
+		},
+		"gradient-in-its-template": {
+			`<svg><linearGradient id="o"><stop stop-color="red"><linearGradient id="e" href="#o"/></stop><stop offset="1" stop-color="blue"/></linearGradient><rect width="50" height="50" fill="url(#e)"/></svg>`,
+			`<svg><linearGradient id="e"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><rect width="50" height="50" fill="url(#e)"/></svg>`,
+		},
+		"mask": {
+			`<svg><mask id="k"><rect width="9" height="9" fill="white" mask="url(#k)"/></mask><rect width="50" height="50" mask="url(#k)"/></svg>`,
+			`<svg><mask id="k"><rect width="9" height="9" fill="white"/></mask><rect width="50" height="50" mask="url(#k)"/></svg>`,
+		},
+		"clip-path": {
+			`<svg><clipPath id="k"><rect width="9" height="9" clip-path="url(#k)"/></clipPath><rect width="50" height="50" clip-path="url(#k)"/></svg>`,
+			`<svg><clipPath id="k"><rect width="9" height="9"/></clipPath><rect width="50" height="50" clip-path="url(#k)"/></svg>`,
+		},
+		"two-clip-paths": {
+			`<svg><clipPath id="k"><rect width="9" height="9" clip-path="url(#l)"/></clipPath><clipPath id="l"><rect width="5" height="5" clip-path="url(#k)"/></clipPath><rect width="50" height="50" clip-path="url(#k)"/></svg>`,
+			`<svg><clipPath id="k"><rect width="9" height="9" clip-path="url(#l)"/></clipPath><clipPath id="l"><rect width="5" height="5"/></clipPath><rect width="50" height="50" clip-path="url(#k)"/></svg>`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if !bytes.Equal(renderUncompressed(t, c.circular+"<p>a"), renderUncompressed(t, c.plain+"<p>a")) {
+				t.Error("odwołanie w kółko zmienia rysunek")
+			}
+		})
+	}
+	// znacznik zostawia pustą grupę stanu graficznego, więc bajty się różnią; liczy się, że powstaje PDF
+	renderUncompressed(t, `<svg><marker id="k" markerWidth="5" markerHeight="5"><path d="M0 0L5 5" marker-start="url(#k)"/></marker><path d="M0 0L50 50" marker-start="url(#k)"/></svg>`)
+	// wzorce dziedziczące po sobie dawały drzewo rosnące wykładniczo (tu 2^24 kopii)
+	chain := `<pattern id="p0"><rect/></pattern>`
+	for i := 1; i <= 24; i++ {
+		chain += fmt.Sprintf(`<pattern id="p%d"><pattern id="a%d" href="#p%d"/><pattern id="b%d" href="#p%d"/></pattern>`, i, i, i-1, i, i-1)
+	}
+	renderUncompressed(t, "<svg>"+chain+"</svg>")
+}
