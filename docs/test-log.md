@@ -9,7 +9,7 @@ Fuzzing time is given as **core-hours**: wall-clock time × fuzzing processes, o
 of "24 h (6 h × 4)" ran 6 hours on 4 cores; a campaign marked **wall-clock** ran its full time on the clock.
 Runs on the slower Synology NAS count wall-clock time only.
 
-## Unreleased (`main`)
+## v0.2.1 — 2026-12-27
 
 ### Fuzzing
 
@@ -33,8 +33,10 @@ commit. Short local checks are not listed.
 | `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-cca206b` | 2026-12-26 12:10 – 14:05 | 1 h 55 min | 12 | 22.9 | 7 868 498 | 7 089 | stack overflow on an SVG pattern that refers to its own ancestor; fixed in `09b4f6b` |
 | `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-09b4f6b` | 2026-12-26 14:17 – 15:37 | 1 h 20 min | 12 | 16.0 | 4 473 203 | 5 344 | nested floats that filled hundreds of empty pages (3 s for a small document); fixed in `3ca08bf` |
 | `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-3ca08bf` | 2026-12-26 16:07 – 18:07 | 2 h | 12 | 24.0 | 8 344 167 | 7 341 | none reported, but one worker process was stopped after 10 s on a single input while Go was minimizing; Go does not report or save such an input, so the run does not count as clean. The fuzzer now has its own limit of 3 s per rendering, which is reported |
+| `htmlpdf.FuzzRender` | M5 Pro (Apple M5 Pro, 15 cores), job `gopdfgo-c7225b1` (library code as in `3ca08bf`) | 2026-12-26 18:22 – 20:22 | 2 h | 12 | 24.0 | 8 391 791 | 7 413 | none; no worker process was stopped |
 
 Between `1051dfe` and `72273ea` no non-test Go file in `htmlpdf` and `sign` changed; the fixes are in `internal/webrender`.
+The same holds up to `c7225b1`. The release differs from `c7225b1` only in the `EngineVersion` constant and documents.
 
 ### Test corpora
 
@@ -42,6 +44,8 @@ Between `1051dfe` and `72273ea` no non-test Go file in `htmlpdf` and `sign` chan
 |---|---|---|---|---|
 | 2026-12-26 | `72273ea` | W3C CSS reftests, 11 areas | 9487 of 10962 (9023 exact, 464 edge); 3 gains and no losses against the v0.1.0 baseline | [`2026-12-26-css.tsv`](benchmarks/2026-12-26-css.tsv) |
 | 2026-12-26 | `72273ea` | W3C SVG reftests | 194 of 235 (191 exact, 3 edge), same as v0.1.1 | [`2026-12-26-svg.tsv`](benchmarks/2026-12-26-svg.tsv) |
+| 2026-12-26 | `3ca08bf` | W3C CSS reftests, 11 areas | 9487 of 10962 (9023 exact, 464 edge); every test as on `72273ea` | identical to [`2026-12-26-css.tsv`](benchmarks/2026-12-26-css.tsv) |
+| 2026-12-26 | `3ca08bf` | W3C SVG reftests | 194 of 235 (191 exact, 3 edge); every test as on `72273ea` | identical to [`2026-12-26-svg.tsv`](benchmarks/2026-12-26-svg.tsv) |
 
 ## v0.2.0 — 2026-12-22, `a6f8907`
 

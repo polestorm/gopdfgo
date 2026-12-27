@@ -443,6 +443,15 @@ Not done yet (status and priority in `docs/progress.md`, Polish):
   are not evaluated, so print shows the static style;
 - a box with `overflow: hidden` and a fixed height, or with `contain: size`, taller than a page is clipped
   at the page edge;
+- content can be lost without a warning in a few page-break cases: floats and absolutely positioned boxes nested
+  several levels deep on very short pages; a second float after a full-width float that spans several pages;
+  multi-column content beside a float that continues from the previous page; a table with a percentage height in
+  a grid of automatic height; a flex row or the first item of a flex column whose top padding and border are
+  higher than the page (found with generated documents, 2026-12-26);
+- text with `clear` inside a separate formatting context starts at the top of the page on which the float ends,
+  not below the float;
+- an SVG image in which `<use>` elements refer to each other in many doubling levels takes exponential time.
+  `Render` returns when its context ends, but the work goes on in the background and delays later renderings;
 - the frozen-item rule for column flex containers works only without wrapping;
 - hyphenation dictionaries (`hyphens: auto`) are built in for 24 languages: af, be, bg, da, de, el, en, es,
   et, fr, gl, it, lt, mn, nb, nl, nn, pl, pt, sk, sl, sq, te, uk. Other languages need a dictionary passed in

@@ -148,10 +148,10 @@ Chromium, and passes the W3C tests listed above. Before 1.0 the API may still ch
 is not: [`docs/usage.md`](docs/usage.md#what-is-supported); remaining differences from Chromium and their reasons:
 [`docs/overview.md`](docs/overview.md).
 
-Burn-in of the latest release, v0.2.0: 48 core-hours of fuzzing on its library code, 24 for each fuzzer
-(`htmlpdf.FuzzMathLinear` and `sign.FuzzArchiveInventory`), longest run 4 h wall-clock, no failures; earlier
-campaigns on code before it add 68 core-hours. Test corpora run on 2026-12-01 (MathML) and 2026-12-02 (the
-DOCX formula chain). Every release, fuzzing campaign and corpus run is listed in
+Burn-in of the latest release, v0.2.1: a clean campaign of 24 core-hours for each of the three fuzzers
+(`htmlpdf.FuzzRender`, which renders arbitrary HTML, CSS and SVG, `htmlpdf.FuzzMathLinear` and
+`sign.FuzzArchiveInventory`), longest run 4 h wall-clock. `FuzzRender` is new in this release and found ten bugs
+on the way, all fixed. W3C test corpora run on 2026-12-26. Every release, fuzzing campaign and corpus run is listed in
 [`docs/test-log.md`](docs/test-log.md).
 
 ## Documentation

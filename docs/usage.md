@@ -237,6 +237,8 @@ gopdfgo-sign -deadline -in archived.pdf     # prints the date of the next renewa
 - Filters that need rasterization: SVG `feImage`, `feTile`, `feMorphology`, `feTurbulence`, convolution,
   lighting and displacement (the element is drawn without the filter), `backdrop-filter`.
 - Perspective: `perspective()` is accepted with a warning and drawn as an orthographic projection.
+- Some page breaks inside deeply nested floats, absolutely positioned boxes and very high padding can lose
+  content; the cases are listed in [`overview.md`](overview.md#not-supported-in-this-version).
 - Reading, merging or editing existing PDF files, apart from adding a signature.
 
 The full list with its status is in [`overview.md`](overview.md) and, in Polish, [`progress.md`](progress.md).
