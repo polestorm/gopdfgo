@@ -9,7 +9,7 @@ Fuzzing time is given as **core-hours**: wall-clock time × fuzzing processes, o
 of "24 h (6 h × 4)" ran 6 hours on 4 cores; a campaign marked **wall-clock** ran its full time on the clock.
 Runs on the slower Synology NAS count wall-clock time only.
 
-## v0.2.1 — 2026-12-27
+## v0.2.1 — 2026-12-27, `08aed7f`
 
 ### Fuzzing
 
